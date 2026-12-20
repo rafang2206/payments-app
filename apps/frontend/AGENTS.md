@@ -30,7 +30,7 @@ src/
 
 ## Estado con Redux (Flux)
 
-- La UI despacha acciones; los efectos (llamadas a la API y a la pasarela) viven en *thunks*; los componentes leen con selectores.
+- La UI despacha acciones; los efectos (llamadas a la API y a la pasarela) viven en _thunks_; los componentes leen con selectores.
 - Los componentes no llaman a `fetch` directamente.
 - El store se crea en `src/app/store.ts` (`makeStore` para tests, `setupStore` para la app). En los componentes usa `useAppDispatch` y `useAppSelector` de `src/app/hooks.ts`.
 - Cada slice exporta sus acciones con nombres en pasado que describen lo ocurrido (`checkoutStarted`, `cardTokenized`) y sus selectores mediante `selectors` del slice.

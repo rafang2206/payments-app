@@ -29,7 +29,9 @@ describe('transactionSlice', () => {
     const store = makeStore()
     store.dispatch(transactionCreated(aTransaction()))
 
-    store.dispatch(transactionStatusChanged({ id: 'txn-1', status: 'APPROVED' }))
+    store.dispatch(
+      transactionStatusChanged({ id: 'txn-1', status: 'APPROVED' }),
+    )
 
     expect(selectTransaction(store.getState())?.status).toBe('APPROVED')
     expect(selectIsTransactionPending(store.getState())).toBe(false)
@@ -39,7 +41,9 @@ describe('transactionSlice', () => {
     const store = makeStore()
     store.dispatch(transactionCreated(aTransaction()))
 
-    store.dispatch(transactionStatusChanged({ id: 'other', status: 'APPROVED' }))
+    store.dispatch(
+      transactionStatusChanged({ id: 'other', status: 'APPROVED' }),
+    )
 
     expect(selectTransaction(store.getState())?.status).toBe('PENDING')
   })
@@ -47,7 +51,9 @@ describe('transactionSlice', () => {
   it('ignores status updates when there is no transaction', () => {
     const store = makeStore()
 
-    store.dispatch(transactionStatusChanged({ id: 'txn-1', status: 'APPROVED' }))
+    store.dispatch(
+      transactionStatusChanged({ id: 'txn-1', status: 'APPROVED' }),
+    )
 
     expect(selectTransaction(store.getState())).toBeNull()
   })

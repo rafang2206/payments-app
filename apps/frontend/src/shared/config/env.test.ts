@@ -43,7 +43,9 @@ describe('parseEnv', () => {
   it.each(['VITE_API_URL', 'VITE_PAYMENT_API_URL', 'VITE_PAYMENT_PUBLIC_KEY'])(
     'requires %s',
     (name) => {
-      expect(problemsFor({ [name]: undefined })).toEqual([`${name} is required`])
+      expect(problemsFor({ [name]: undefined })).toEqual([
+        `${name} is required`,
+      ])
       expect(problemsFor({ [name]: '   ' })).toEqual([`${name} is required`])
     },
   )

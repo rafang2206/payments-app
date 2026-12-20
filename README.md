@@ -81,4 +81,5 @@ Cada app tiene además sus propios scripts; se ejecutan con `pnpm --filter backe
 - Cada tarea del [backlog](docs/BACKLOG.md) tiene un ID: `B#` backend, `F#` frontend, `I#` infraestructura y documentación.
 - Una rama por tarea (`feature/<ID>-descripcion`) con un PR hacia `develop`.
 - Commits con Conventional Commits y el ID como scope, por ejemplo `feat(B6): add products endpoint`.
+- Integración continua con GitHub Actions: un workflow por app (`.github/workflows/backend.yml` y `frontend.yml`) se ejecuta en cada PR y push hacia `develop` y `main` cuando cambian sus archivos. Audita las dependencias (falla con vulnerabilidades `high` o `critical`), pasa lint, formato y tipos, ejecuta los tests con cobertura (falla por debajo del 80 %) y el build, y guarda el informe de cobertura como artefacto.
 - El desarrollo se apoya en asistentes de IA; sus instrucciones están en [`AGENTS.md`](AGENTS.md) y en el `AGENTS.md` de cada app.

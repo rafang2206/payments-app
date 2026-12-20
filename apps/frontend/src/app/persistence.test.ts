@@ -1,8 +1,4 @@
-import {
-  aCustomer,
-  aDelivery,
-  aTransaction,
-} from '../../test/fixtures/state'
+import { aCustomer, aDelivery, aTransaction } from '../../test/fixtures/state'
 import { initialCheckoutState } from '../features/checkout/checkoutSlice'
 import {
   STORAGE_KEY,

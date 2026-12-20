@@ -35,8 +35,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B1 | Regenerar el backend en CommonJS con Jest y umbral de cobertura del 80 % | — | ✅ Hecho |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ✅ Hecho |
 | F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ✅ Hecho |
-| F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | 🟦 En progreso |
-| I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | ⬜ Pendiente |
+| F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ✅ Hecho |
+| I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | 🟦 En progreso |
 
 ### Fase 1 — Núcleo del backend
 
@@ -161,8 +161,11 @@ Criterios de aceptación:
 - Tests de los reducers, los selectores y la persistencia.
 
 **I2 — CI**
-- Un workflow por app que ejecuta lint, tests con cobertura y `pnpm audit` en cada PR hacia `develop` y `main`.
-- El PR falla si la cobertura baja del 80 %.
+- Un workflow por app (`.github/workflows/backend.yml` y `frontend.yml`) en cada PR y push hacia `develop` y `main`, filtrado por las rutas de la app.
+- Pasos: `pnpm audit --audit-level high`, lint, formato con Prettier, tipos o build, tests con cobertura, e2e en el backend, y build en el frontend.
+- El PR falla si la cobertura baja del 80 % o si hay vulnerabilidades `high` o `critical`. El informe de cobertura se sube como artefacto.
+- Seguridad: permisos de solo lectura, acciones fijadas por SHA y `persist-credentials: false`.
+- Se quitó `@nestjs/mau` del backend (servicio de despliegue que no usamos) porque arrastraba las vulnerabilidades `high` de las dependencias de desarrollo.
 
 ### Fase 1
 
