@@ -30,7 +30,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | — | ⬜ Pendiente |
+| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | ⬜ Pendiente |
+| I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ⬜ Pendiente |
 | B1 | Cambiar Vitest por Jest con un umbral de cobertura del 80 % | — | ⬜ Pendiente |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ⬜ Pendiente |
 | F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ⬜ Pendiente |
@@ -110,9 +111,22 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 ### Fase 0
 
+**I8 — Instrucciones para agentes de IA**
+
+Hoy solo existen `apps/backend/CLAUDE.md` (que importa `AGENTS.md`) y `apps/backend/AGENTS.md`, generados por el CLI de Nest. Problemas detectados:
+- `AGENTS.md` dice que los tests corren con Vitest y que los mocks son `vi.fn()`, lo que contradice el requisito de Jest (B1).
+- Incluye una sección sobre un servicio de telemetría de pago (NestJS Observe) que no forma parte del proyecto.
+- Las skills de Nest están duplicadas byte a byte en `.agents/skills/` y `.claude/skills/`, y no hay instrucciones en la raíz ni en el frontend.
+
+Criterios de aceptación:
+- `CLAUDE.md` en la raíz con las reglas globales: este backlog y cómo actualizar estados, convención de ramas y commits, definición de hecho, prohibición de nombrar la pasarela, manejo de secretos, no almacenar datos de tarjeta y reglas de reserva y reducción de stock.
+- `apps/backend/AGENTS.md` actualizado: Jest (`jest.fn()`), arquitectura hexagonal con sus carpetas, `Result` y ROP en los casos de uso, controllers sin lógica, ORM y migraciones. Se elimina la sección de Observe y se conserva la referencia a la documentación y los paquetes oficiales de Nest.
+- `apps/frontend/CLAUDE.md` con React 19, TanStack Router, Redux Toolkit (Flux), Tailwind mobile-first, Jest con React Testing Library y la regla de no persistir datos de tarjeta.
+- `AGENTS.md` como fuente única en cada nivel y `CLAUDE.md` importándolo (`@AGENTS.md`), para que Claude Code y otros agentes lean lo mismo.
+- Las skills quedan solo en `.claude/skills/`; se elimina `.agents/skills/`, salvo que se use otro agente que lo necesite.
+
 **I1 — Preparar el repo**
 - Workspace de pnpm en la raíz, con scripts para ejecutar `test` y `lint` en ambas apps.
-- Las skills de agente quedan en un solo sitio (`.claude/`), sin duplicar en `.agents/`.
 - El README raíz describe el proyecto, la estructura y cómo arrancarlo.
 - Revisión: el nombre de la pasarela no aparece en ningún archivo del repo.
 
@@ -343,7 +357,7 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 |---|---|
 | Ramas y PRs por feature, commits frecuentes | Convenciones de este documento |
 | Repo público sin el nombre de la pasarela; secretos fuera del repo | I1, B2, F1, definición de hecho |
-| Uso de IA documentado | I7 |
+| Uso de IA como asistente de código, y documentado | I8, I7 |
 | Enlace al repo con README y enlace a la app desplegada | I7 |
 
 ### Rúbrica
