@@ -43,7 +43,7 @@ src/
 
 - **Mobile-first.** Referencia mínima: iPhone SE 2020 (375 × 667 en CSS). Nada puede desbordar la pantalla en ningún tamaño.
 - Los montos que se muestran vienen siempre del backend, en centavos; se formatean como COP en la UI.
-- Imágenes con dimensiones fijas, `loading="lazy"` y formatos modernos (WebP o AVIF).
+- Imágenes con dimensiones fijas, `loading="lazy"` y formatos modernos (WebP o AVIF). Las de los productos están en `public/products/` (WebP de 800 × 800); la API devuelve su ruta (`/products/<nombre>.webp`).
 - Accesibilidad: cada campo con su etiqueta, foco atrapado dentro del modal, contraste suficiente y estados de carga anunciados.
 - Las devtools de TanStack solo se cargan en desarrollo.
 

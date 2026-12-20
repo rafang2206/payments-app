@@ -2,7 +2,7 @@
 
 API REST del checkout, en NestJS 12 (TypeScript, CommonJS) con arquitectura hexagonal y Railway Oriented Programming.
 
-> La documentación de los endpoints (Swagger) y el modelo de datos se añadirán con las tareas B5 y B14 del [backlog](../../docs/BACKLOG.md).
+> La documentación de los endpoints (Swagger) se añadirá con la tarea B14 del [backlog](../../docs/BACKLOG.md).
 
 ## Configuración
 
@@ -37,7 +37,85 @@ El esquema solo cambia mediante migraciones versionadas, en `src/shared/infrastr
 pnpm migration:generate src/shared/infrastructure/database/migrations/CreateProducts
 ```
 
-Genera una migración con las diferencias entre las entidades y el esquema actual de la base de datos de desarrollo. Revísala antes de aplicarla.
+Genera una migración con las diferencias entre las entidades y el esquema actual de la base de datos de desarrollo. Revísala antes de aplicarla. `pnpm migration:check` falla si alguna entidad cambió sin su migración; el CI lo ejecuta en cada PR.
+
+```bash
+pnpm seed
+```
+
+Carga el catálogo de productos ficticios. Se puede repetir: actualiza los textos, el precio y la imagen, pero nunca toca el stock ni las reservas. Las imágenes son WebP de 800 × 800 y las sirve el frontend desde `apps/frontend/public/products/`.
+
+## Modelo de datos
+
+```mermaid
+erDiagram
+    products ||--o{ stock_reservations : "reserva unidades"
+    products ||--o{ transactions : "se compra en"
+    customers ||--o{ transactions : "hace"
+    transactions ||--o| stock_reservations : "aparta stock con"
+    transactions ||--o| deliveries : "se envía con"
+
+    products {
+        uuid id PK
+        varchar name
+        varchar description
+        bigint price_in_cents "mayor que 0"
+        integer stock "unidades físicas"
+        integer reserved_stock "0 <= reserved_stock <= stock"
+        varchar image_url
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    stock_reservations {
+        uuid id PK
+        uuid product_id FK
+        uuid transaction_id FK "único"
+        integer quantity "mayor que 0"
+        enum status "ACTIVE, CONSUMED, RELEASED"
+        timestamptz expires_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    customers {
+        uuid id PK
+        varchar full_name
+        varchar email "único, en minúsculas"
+        varchar phone
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    transactions {
+        uuid id PK
+        varchar reference "único"
+        enum status "PENDING, APPROVED, DECLINED, ERROR, VOIDED"
+        integer quantity "mayor que 0"
+        bigint product_amount_in_cents
+        bigint base_fee_in_cents
+        bigint delivery_fee_in_cents
+        bigint total_in_cents "suma de los tres anteriores"
+        varchar external_id "id de la pasarela, único, nulo hasta enviar el pago"
+        uuid customer_id FK
+        uuid product_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    deliveries {
+        uuid id PK
+        uuid transaction_id FK "único"
+        varchar address
+        varchar city
+        varchar region
+        varchar postal_code "opcional"
+        enum status "PENDING, ASSIGNED, CANCELLED"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+- **Stock:** lo que se puede vender es `stock - reserved_stock`. Al crear una transacción se reservan unidades (`reserved_stock` sube y el `stock` no cambia). Si el pago se aprueba, bajan los dos; si falla o la reserva vence, solo baja `reserved_stock`.
+- **Montos:** en centavos de COP, como `bigint` para que ningún total se desborde. La base de datos comprueba que el total sea la suma del monto del producto y las tarifas.
+- **Tarjeta:** ninguna tabla guarda el número, el CVC, el titular, el vencimiento ni el token.
+- **Integridad:** cada restricción tiene nombre (`products_reserved_stock_within_stock`, `transactions_total_is_sum`, …), y las claves foráneas usan `ON DELETE RESTRICT` para que no se pueda borrar nada de lo que dependa una compra.
 
 ## Scripts
 
@@ -59,6 +137,9 @@ Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
 | `pnpm migration:run` | Aplica las migraciones pendientes |
 | `pnpm migration:revert` | Revierte la última migración |
 | `pnpm migration:show` | Lista las migraciones y si están aplicadas |
+| `pnpm migration:check` | Falla si las entidades y las migraciones no coinciden |
 | `pnpm migration:run:prod` | Aplica las migraciones desde `dist/`, sin ts-node (despliegue) |
+| `pnpm seed` | Carga los productos de ejemplo; se puede repetir |
+| `pnpm seed:prod` | Igual que `seed`, desde `dist/` (despliegue) |
 
 Las convenciones de código y de arquitectura están en [`AGENTS.md`](AGENTS.md).

@@ -43,8 +43,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
 | B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | ✅ Hecho |
-| B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | 🟦 En progreso |
-| B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ⬜ Pendiente |
+| B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ✅ Hecho |
+| B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | 🟦 En progreso |
 | B6 | Endpoints de productos y stock | B5 | ⬜ Pendiente |
 | B7 | Endpoints de clientes y entregas | B5 | ⬜ Pendiente |
 | B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ⬜ Pendiente |
@@ -191,6 +191,14 @@ Criterios de aceptación:
 - `Delivery` (id, transacción, dirección, ciudad, región, código postal, estado: `PENDING`, `ASSIGNED` o `CANCELLED`).
 - Seed con 3 a 5 productos ficticios con imágenes optimizadas (WebP, tamaño fijo).
 - Diagrama del modelo para el README.
+
+Implementación:
+- Entidades de dominio con `create` (valida invariantes y devuelve `Result`) y `restore`; entidades del ORM, mappers y un módulo por contexto (`products`, `customers`, `transactions`, `deliveries`).
+- Migración `InitialSchema` con restricciones con nombre: `CHECK` de stock, montos y total; `UNIQUE` de email, referencia, id externo y una reserva y una entrega por transacción; claves foráneas con `ON DELETE RESTRICT`. Montos en `bigint`.
+- `pnpm migration:check` en CI falla si una entidad cambia sin migración.
+- `RedactedTypeOrmLogger`: los errores de la base de datos se registran sin los parámetros de la consulta, para no filtrar datos personales a los logs.
+- Seed de 4 productos ficticios, repetible sin tocar el stock, con imágenes WebP de 800 × 800 (6–11 KB) en `apps/frontend/public/products/`.
+- e2e de las restricciones contra PostgreSQL y diagrama Mermaid en `apps/backend/README.md`.
 
 **B6 — Productos y stock**
 - `GET /products`, `GET /products/:id` y `GET /products/:id/stock` (consulta ligera para refrescar el stock).

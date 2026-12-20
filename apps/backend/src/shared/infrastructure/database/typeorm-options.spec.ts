@@ -1,4 +1,6 @@
 import { AppConfig } from '../config/app-config.service';
+import { RedactedTypeOrmLogger } from './redacted-typeorm.logger';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
 import {
   buildDataSourceOptions,
   buildTypeOrmModuleOptions,
@@ -27,8 +29,14 @@ describe('buildDataSourceOptions', () => {
     });
   });
 
-  it('does not log queries, which could contain customer data', () => {
+  it('names columns in snake_case', () => {
+    expect(options.namingStrategy).toBeInstanceOf(SnakeNamingStrategy);
+  });
+
+  it('logs failures and slow queries without their parameters', () => {
+    expect(options.logger).toBeInstanceOf(RedactedTypeOrmLogger);
     expect(options.logging).toEqual(['error', 'warn', 'migration']);
+    expect(options.maxQueryExecutionTime).toBe(1000);
   });
 
   it('finds entities and migrations with the extension of the running code', () => {

@@ -25,7 +25,10 @@
     "migration:run": "pnpm typeorm migration:run",
     "migration:revert": "pnpm typeorm migration:revert",
     "migration:show": "pnpm typeorm migration:show",
-    "migration:run:prod": "typeorm -d dist/shared/infrastructure/database/data-source.js migration:run"
+    "migration:check": "pnpm typeorm migration:generate --check src/shared/infrastructure/database/migrations/PendingChanges",
+    "migration:run:prod": "typeorm -d dist/shared/infrastructure/database/data-source.js migration:run",
+    "seed": "ts-node src/shared/infrastructure/database/seeds/run-seeds.ts",
+    "seed:prod": "node dist/shared/infrastructure/database/seeds/run-seeds.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

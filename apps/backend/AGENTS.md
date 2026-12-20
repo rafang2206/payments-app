@@ -80,11 +80,18 @@ src/
 
 - La conexión vive en `src/shared/infrastructure/database/`: `typeorm-options.ts` con las opciones comunes, `database.module.ts` para la app y `data-source.ts` para el CLI de TypeORM.
 - Las entidades del ORM se llaman `*.orm-entity.ts` y viven en `modules/<contexto>/infrastructure/persistence/`. Cada módulo las registra con `TypeOrmModule.forFeature`; el CLI las encuentra por ese patrón de nombre.
-- Las entidades del ORM no son las de dominio: un mapper convierte entre ambas, y los repositorios implementan los puertos del dominio devolviendo `Result`.
+- Las entidades del ORM no son las de dominio: un mapper (`*.mapper.ts`, con `toDomain` y `toPersistence`) convierte entre ambas, y los repositorios implementan los puertos del dominio devolviendo `Result`.
+- Las entidades de dominio tienen constructor privado y dos formas de construirse: `create(props)`, que valida las invariantes y devuelve `Result<Entidad, ValidationError>`, y `restore(props)`, que solo usan los mappers con filas que ya eran válidas. Las validaciones simples están en `src/shared/domain/guards.ts`.
+- Las propiedades van en camelCase y las columnas en snake_case: lo resuelve `SnakeNamingStrategy`, así que no escribas `name` en `@Column`.
+- Los ids son `uuid` generados por la aplicación (`@PrimaryColumn('uuid')`), no por la base de datos.
+- Los montos son `bigint` con `bigintTransformer`, para leerlos como `number`; las cantidades y el stock, `integer`.
+- Toda restricción, índice y clave foránea lleva un nombre explícito (`<tabla>_<columna>_unique`, `_fkey`, `_index`, o la regla en las `CHECK`). Las claves foráneas usan `ON DELETE RESTRICT`.
+- Las relaciones uno a uno se declaran con `@ManyToOne` más una restricción `@Unique` con nombre: `@OneToOne` añade otra restricción única con un nombre generado.
 - **El esquema solo cambia con migraciones** en `src/shared/infrastructure/database/migrations/`. `synchronize` está desactivado y la app no aplica migraciones al arrancar. Genera la migración con `pnpm migration:generate <ruta>/<Nombre>`, revísala y aplícala con `pnpm migration:run`. Nunca edites una migración ya fusionada en `develop`: crea otra.
-- Cada migración debe tener un `down` que la revierta.
-- No se registran las consultas SQL en los logs, porque pueden contener datos personales.
-- Los e2e usan la base de datos `payments_test` de `docker-compose.yml`; `test/global-setup.ts` le aplica las migraciones antes de empezar. En CI, el workflow del backend levanta un PostgreSQL propio.
+- Cada migración debe tener un `down` que la revierta. `pnpm migration:check` (también en CI) falla si una entidad cambió sin su migración.
+- Los logs de la base de datos pasan por `RedactedTypeOrmLogger`: registra los errores y las consultas lentas **sin sus parámetros**, porque los loggers de TypeORM imprimen los valores (emails, teléfonos, direcciones). No lo sustituyas ni actives `logging: true`.
+- El seed vive en `src/shared/infrastructure/database/seeds/` (`pnpm seed`), valida cada producto con `Product.create` y se puede repetir sin tocar el stock. Las imágenes del catálogo las sirve el frontend desde `apps/frontend/public/products/`.
+- Los e2e usan la base de datos `payments_test` de `docker-compose.yml`; `test/global-setup.ts` le aplica las migraciones antes de empezar y se ejecutan en serie (`maxWorkers: 1`) porque comparten la base de datos. En CI, el workflow del backend levanta un PostgreSQL propio. Los *builders* de props de cada entidad están en `test/fixtures/entities.ts`.
 
 ## Datos y seguridad
 
