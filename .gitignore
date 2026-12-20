@@ -6,3 +6,5 @@ dist
 build
 .pnp.*
 .yarn/install-state.gz
+coverage
+*.tsbuildinfo

@@ -1,0 +1,18 @@
+{
+  "name": "payments-app",
+  "private": true,
+  "description": "Checkout de un producto con pago con tarjeta a través de una pasarela de pagos (sandbox).",
+  "packageManager": "pnpm@10.6.2",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev:backend": "pnpm --filter backend start:dev",
+    "dev:frontend": "pnpm --filter frontend dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:cov": "pnpm -r test:cov",
+    "test:e2e": "pnpm --filter backend test:e2e"
+  }
+}
