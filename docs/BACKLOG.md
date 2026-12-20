@@ -36,13 +36,13 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ✅ Hecho |
 | F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ✅ Hecho |
 | F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ✅ Hecho |
-| I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | 🟦 En progreso |
+| I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | ✅ Hecho |
 
 ### Fase 1 — Núcleo del backend
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | ⬜ Pendiente |
+| B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | 🟦 En progreso |
 | B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ⬜ Pendiente |
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ⬜ Pendiente |
 | B6 | Endpoints de productos y stock | B5 | ⬜ Pendiente |
@@ -171,8 +171,11 @@ Criterios de aceptación:
 
 **B3 — Arquitectura hexagonal y ROP**
 - Carpetas: `domain/` (entidades, value objects, puertos), `application/` (casos de uso), `infrastructure/` (controllers, repositorios del ORM, adaptadores HTTP).
-- Tipo `Result<T, E>` con `ok`, `fail`, `map`, `flatMap` y `match`, con tests.
+- Tipo `Result<T, E>` en `src/shared/domain/result.ts` con `ok`, `fail`, `map`, `mapError`, `flatMap`, `flatMapAsync` y `match`, más `combine` y `fromPromise`, con tests.
+- Errores de dominio como valores (`ValidationError`, `NotFoundError`, `ConflictError`, `BusinessRuleError`, `ExternalServiceError`, `UnexpectedError`), cada uno con un `code` estable.
+- `unwrapOrThrow` y `toHttpException` traducen cada error a su estado HTTP (400, 404, 409, 422, 502, 500) sin exponer detalles internos en los 502 y 500.
 - Los controllers solo traducen HTTP ↔ caso de uso.
+- El lint impide que `domain/` y `application/` importen Nest, el ORM, librerías HTTP o `infrastructure/`.
 
 **B4 — Base de datos**
 - `docker-compose.yml` con PostgreSQL local.

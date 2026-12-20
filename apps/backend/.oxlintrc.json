@@ -6,5 +6,60 @@
   },
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/domain/**/*.ts", "src/**/application/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@nestjs/*",
+                  "typeorm",
+                  "typeorm/*",
+                  "drizzle-orm",
+                  "drizzle-orm/*",
+                  "pg",
+                  "express",
+                  "axios",
+                  "**/infrastructure/**"
+                ],
+                "message": "domain/ and application/ must not depend on frameworks, the ORM, HTTP libraries or infrastructure/. Depend on a port (interface) instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/domain/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@nestjs/*",
+                  "typeorm",
+                  "typeorm/*",
+                  "drizzle-orm",
+                  "drizzle-orm/*",
+                  "pg",
+                  "express",
+                  "axios",
+                  "**/infrastructure/**",
+                  "**/application/**"
+                ],
+                "message": "domain/ depends on nothing but domain/: no frameworks, ORM, HTTP libraries, application/ or infrastructure/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

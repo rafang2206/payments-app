@@ -42,15 +42,32 @@ src/
 
 - `domain/` no importa nada de Nest, del ORM ni de librerías HTTP.
 - `application/` depende solo de `domain/`. Los casos de uso reciben los puertos por inyección, registrados con un token (`Symbol`) y `useClass` en el módulo.
+- El lint hace cumplir estas dos reglas (`no-restricted-imports` en `.oxlintrc.json`): falla si `domain/` o `application/` importan `@nestjs/*`, el ORM, librerías HTTP o `infrastructure/`, o si `domain/` importa `application/`. Si añades una librería de infraestructura, súmala a esa lista.
 - Los **controllers no contienen lógica de negocio**: validan la entrada con DTOs, llaman a un caso de uso y traducen el resultado a HTTP.
 - Las entidades del ORM no salen de `infrastructure/`; siempre se mapean a entidades de dominio.
 
 ## Railway Oriented Programming
 
-- Usa el tipo `Result<T, E>` de `src/shared/domain/result.ts` (se crea en B3) con `ok`, `fail`, `map`, `flatMap` y `match`.
-- Los casos de uso devuelven `Promise<Result<T, DomainError>>` y encadenan pasos con `flatMap`; los errores de negocio **no se lanzan** con `throw`.
-- Los adaptadores convierten las excepciones externas (red, ORM, pasarela) en `Result` fallidos con errores de dominio.
-- Un filtro o mapper en `infrastructure/http` traduce cada error de dominio a su código HTTP (400, 404, 409, 422, 502) sin exponer trazas.
+- Usa `Result<T, E>` de `src/shared/domain/result.ts`:
+  - `ok(value)` y `fail(error)` crean el resultado; `result.ok` distingue el carril.
+  - `map` transforma el valor, `mapError` transforma el error, `flatMap` encadena un paso que puede fallar y `flatMapAsync` encadena uno asíncrono. En el carril de fallo se saltan y el error pasa intacto.
+  - `match({ ok, fail })` sale del carril devolviendo un valor plano.
+  - `combine([...])` une resultados independientes (por ejemplo, las validaciones de varios campos) y falla con el primer error.
+  - `fromPromise(promise, toError)` convierte una promesa que puede rechazarse (ORM, HTTP) en un `Result`.
+- Los errores de negocio son valores de `src/shared/domain/domain-error.ts`, no `Error`: se devuelven y nunca se lanzan. Cada uno tiene un `code` estable en `UPPER_SNAKE_CASE` (`PRODUCT_NOT_FOUND`) y un `message`. Usa la clase según el tipo de fallo:
+
+  | Clase | Cuándo | HTTP |
+  |---|---|---|
+  | `ValidationError` | La entrada no cumple forma o rango | 400 |
+  | `NotFoundError` | El recurso no existe | 404 |
+  | `ConflictError` | Choca con el estado actual (referencia duplicada) | 409 |
+  | `BusinessRuleError` | Entrada válida que una regla de negocio prohíbe (stock insuficiente) | 422 |
+  | `ExternalServiceError` | La pasarela u otro servicio externo falla o rechaza | 502 |
+  | `UnexpectedError` | Lo que no debería pasar (caída de la base de datos) | 500 |
+
+- Los casos de uso devuelven `Promise<Result<T, DomainError>>` y encadenan pasos con `flatMap`/`flatMapAsync`; no usan `throw` ni `try`/`catch` para errores de negocio.
+- Los adaptadores convierten las excepciones externas (red, ORM, pasarela) en `Result` fallidos con `fromPromise` y un error de dominio.
+- Los controllers salen del carril con `unwrapOrThrow` de `src/shared/infrastructure/http/domain-error.mapper.ts`, que devuelve el valor o lanza la `HttpException` del error: `return unwrapOrThrow(await this.getProduct.execute(id))`. El cuerpo del error es `{ statusCode, code, message }`; en los 502 y 500 el mensaje es genérico, para no exponer detalles internos.
 
 ## Configuración
 
