@@ -1,0 +1,52 @@
+import { makeStore } from '../../app/store'
+import { checkoutReset } from '../checkout/checkoutSlice'
+import {
+  cardCleared,
+  cardTokenized,
+  initialCardState,
+  selectCard,
+  selectHasCardToken,
+} from './cardSlice'
+
+const tokenized = {
+  token: 'tok_test_fake',
+  brand: 'VISA' as const,
+  lastFour: '4242',
+  installments: 3,
+}
+
+describe('cardSlice', () => {
+  it('starts without a card', () => {
+    const state = makeStore().getState()
+
+    expect(selectCard(state)).toEqual(initialCardState)
+    expect(selectHasCardToken(state)).toBe(false)
+  })
+
+  it('stores only the token and what the summary shows', () => {
+    const store = makeStore()
+
+    store.dispatch(cardTokenized(tokenized))
+
+    expect(selectCard(store.getState())).toEqual(tokenized)
+    expect(selectHasCardToken(store.getState())).toBe(true)
+  })
+
+  it('clears the card on demand', () => {
+    const store = makeStore()
+    store.dispatch(cardTokenized(tokenized))
+
+    store.dispatch(cardCleared())
+
+    expect(selectCard(store.getState())).toEqual(initialCardState)
+  })
+
+  it('clears the card when the checkout ends', () => {
+    const store = makeStore()
+    store.dispatch(cardTokenized(tokenized))
+
+    store.dispatch(checkoutReset())
+
+    expect(selectCard(store.getState())).toEqual(initialCardState)
+  })
+})

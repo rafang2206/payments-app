@@ -1,0 +1,27 @@
+//  @ts-check
+
+import { tanstackConfig } from '@tanstack/eslint-config'
+
+export default [
+  ...tanstackConfig,
+  {
+    rules: {
+      'import/no-cycle': 'off',
+      'import/order': 'off',
+      'sort-imports': 'off',
+      '@typescript-eslint/array-type': 'off',
+      '@typescript-eslint/require-await': 'off',
+      'pnpm/json-enforce-catalog': 'off',
+    },
+  },
+  {
+    // Plain JS config and test stubs sit outside the TypeScript project.
+    ignores: [
+      'eslint.config.js',
+      'prettier.config.js',
+      'jest.config.js',
+      'test/*.js',
+      'coverage/**',
+    ],
+  },
+]

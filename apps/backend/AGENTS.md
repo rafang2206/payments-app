@@ -1,0 +1,114 @@
+# AGENTS.md — backend
+
+API REST en NestJS. Las reglas globales del proyecto están en el `AGENTS.md` de la raíz; este archivo añade las del backend.
+
+## NestJS
+
+La versión de NestJS de esta app (12) probablemente es más nueva que la que conoces. https://docs.nestjs.com/llms.txt indexa su documentación, con una página en markdown por capítulo: busca ahí antes de fiarte de la memoria. Las skills oficiales de Nest están en `.claude/skills/` y se actualizan con `npx @nestjs/skills@latest add --agent claude` (solo para Claude Code, para no volver a crear `.agents/`). Varias skills describen proyectos ESM con Vitest; este proyecto es CommonJS con Jest, y en lo que difieran manda lo que dice este archivo.
+
+Antes de añadir una librería o escribir algo propio, revisa si Nest tiene un paquete oficial. Los que aplican a este proyecto:
+
+- Configuración: [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md).
+- Base de datos: [`@nestjs/typeorm`](https://docs.nestjs.com/data/typeorm.md) con TypeORM 1.x y PostgreSQL. Consulta también la documentación de TypeORM 1.x (https://typeorm.io), que cambia respecto a la 0.3.
+- OpenAPI: [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction.md).
+- Rate limiting: [`@nestjs/throttler`](https://docs.nestjs.com/security/rate-limiting.md). Health checks: [`@nestjs/terminus`](https://docs.nestjs.com/reliability/terminus.md).
+- Tareas programadas: [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md). Reintentos y timeouts: [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md).
+- Idempotencia: [`@nestjs/idempotency`](https://docs.nestjs.com/reliability/idempotency.md). Webhooks: [`@nestjs/webhooks`](https://docs.nestjs.com/http/webhooks.md).
+
+Este proyecto es **CommonJS** (generado con `nest new --type cjs`, que es la variante con Jest). Los paquetes de Nest son solo ESM y se cargan mediante `require(esm)`, que necesita Node.js 20.19+ o 22.12+. En consecuencia:
+- Los imports relativos van **sin** extensión (`import { AppService } from './app.service'`).
+- No uses `import.meta`; `__dirname` está disponible.
+- No añadas `"type": "module"` al `package.json`.
+
+## Arquitectura hexagonal (Ports & Adapters)
+
+```
+src/
+  main.ts
+  app.module.ts
+  shared/
+    domain/            Result, errores de dominio base
+    infrastructure/    config, filtros de excepciones, base de datos
+  modules/
+    <contexto>/        products, customers, transactions, deliveries, payment-gateway
+      domain/          entidades, value objects, puertos (interfaces) y errores del contexto
+      application/     casos de uso
+      infrastructure/
+        http/          controllers y DTOs
+        persistence/   entidades del ORM, repositorios y mappers dominio ↔ ORM
+        gateways/      adaptadores a servicios externos
+      <contexto>.module.ts
+```
+
+- `domain/` no importa nada de Nest, del ORM ni de librerías HTTP.
+- `application/` depende solo de `domain/`. Los casos de uso reciben los puertos por inyección, registrados con un token (`Symbol`) y `useClass` en el módulo.
+- El lint hace cumplir estas dos reglas (`no-restricted-imports` en `.oxlintrc.json`): falla si `domain/` o `application/` importan `@nestjs/*`, el ORM, librerías HTTP o `infrastructure/`, o si `domain/` importa `application/`. Si añades una librería de infraestructura, súmala a esa lista.
+- Los **controllers no contienen lógica de negocio**: validan la entrada con DTOs, llaman a un caso de uso y traducen el resultado a HTTP.
+- Las entidades del ORM no salen de `infrastructure/`; siempre se mapean a entidades de dominio.
+
+## Railway Oriented Programming
+
+- Usa `Result<T, E>` de `src/shared/domain/result.ts`:
+  - `ok(value)` y `fail(error)` crean el resultado; `result.ok` distingue el carril.
+  - `map` transforma el valor, `mapError` transforma el error, `flatMap` encadena un paso que puede fallar y `flatMapAsync` encadena uno asíncrono. En el carril de fallo se saltan y el error pasa intacto.
+  - `match({ ok, fail })` sale del carril devolviendo un valor plano.
+  - `combine([...])` une resultados independientes (por ejemplo, las validaciones de varios campos) y falla con el primer error.
+  - `fromPromise(promise, toError)` convierte una promesa que puede rechazarse (ORM, HTTP) en un `Result`.
+- Los errores de negocio son valores de `src/shared/domain/domain-error.ts`, no `Error`: se devuelven y nunca se lanzan. Cada uno tiene un `code` estable en `UPPER_SNAKE_CASE` (`PRODUCT_NOT_FOUND`) y un `message`. Usa la clase según el tipo de fallo:
+
+  | Clase | Cuándo | HTTP |
+  |---|---|---|
+  | `ValidationError` | La entrada no cumple forma o rango | 400 |
+  | `NotFoundError` | El recurso no existe | 404 |
+  | `ConflictError` | Choca con el estado actual (referencia duplicada) | 409 |
+  | `BusinessRuleError` | Entrada válida que una regla de negocio prohíbe (stock insuficiente) | 422 |
+  | `ExternalServiceError` | La pasarela u otro servicio externo falla o rechaza | 502 |
+  | `UnexpectedError` | Lo que no debería pasar (caída de la base de datos) | 500 |
+
+- Los casos de uso devuelven `Promise<Result<T, DomainError>>` y encadenan pasos con `flatMap`/`flatMapAsync`; no usan `throw` ni `try`/`catch` para errores de negocio.
+- Los adaptadores convierten las excepciones externas (red, ORM, pasarela) en `Result` fallidos con `fromPromise` y un error de dominio.
+- Los controllers salen del carril con `unwrapOrThrow` de `src/shared/infrastructure/http/domain-error.mapper.ts`, que devuelve el valor o lanza la `HttpException` del error: `return unwrapOrThrow(await this.getProduct.execute(id))`. El cuerpo del error es `{ statusCode, code, message }`; en los 502 y 500 el mensaje es genérico, para no exponer detalles internos.
+
+## Configuración
+
+- Las variables de entorno se validan al arrancar con el esquema de Zod de `src/shared/infrastructure/config/env.schema.ts`. Toda variable nueva se añade ahí, a `.env.example` y a `test/fixtures/env.ts`.
+- El código inyecta `AppConfig` (acceso tipado y agrupado); nunca lee `process.env` ni usa `ConfigService` directamente.
+- Las opciones de otros módulos que dependan de la configuración usan `forRootAsync` con `AppConfig` inyectado.
+- Los tests usan solo valores falsos (`test/fixtures/env.ts`); los e2e los cargan con `test/setup-env.ts`.
+
+## Persistencia (TypeORM)
+
+- La conexión vive en `src/shared/infrastructure/database/`: `typeorm-options.ts` con las opciones comunes, `database.module.ts` para la app y `data-source.ts` para el CLI de TypeORM.
+- Las entidades del ORM se llaman `*.orm-entity.ts` y viven en `modules/<contexto>/infrastructure/persistence/`. Cada módulo las registra con `TypeOrmModule.forFeature`; el CLI las encuentra por ese patrón de nombre.
+- Las entidades del ORM no son las de dominio: un mapper (`*.mapper.ts`, con `toDomain` y `toPersistence`) convierte entre ambas, y los repositorios implementan los puertos del dominio devolviendo `Result`.
+- Las entidades de dominio tienen constructor privado y dos formas de construirse: `create(props)`, que valida las invariantes y devuelve `Result<Entidad, ValidationError>`, y `restore(props)`, que solo usan los mappers con filas que ya eran válidas. Las validaciones simples están en `src/shared/domain/guards.ts`.
+- Las propiedades van en camelCase y las columnas en snake_case: lo resuelve `SnakeNamingStrategy`, así que no escribas `name` en `@Column`.
+- Los ids son `uuid` generados por la aplicación (`@PrimaryColumn('uuid')`), no por la base de datos.
+- Los montos son `bigint` con `bigintTransformer`, para leerlos como `number`; las cantidades y el stock, `integer`.
+- Toda restricción, índice y clave foránea lleva un nombre explícito (`<tabla>_<columna>_unique`, `_fkey`, `_index`, o la regla en las `CHECK`). Las claves foráneas usan `ON DELETE RESTRICT`.
+- Las relaciones uno a uno se declaran con `@ManyToOne` más una restricción `@Unique` con nombre: `@OneToOne` añade otra restricción única con un nombre generado.
+- **El esquema solo cambia con migraciones** en `src/shared/infrastructure/database/migrations/`. `synchronize` está desactivado y la app no aplica migraciones al arrancar. Genera la migración con `pnpm migration:generate <ruta>/<Nombre>`, revísala y aplícala con `pnpm migration:run`. Nunca edites una migración ya fusionada en `develop`: crea otra.
+- Cada migración debe tener un `down` que la revierta. `pnpm migration:check` (también en CI) falla si una entidad cambió sin su migración.
+- Los logs de la base de datos pasan por `RedactedTypeOrmLogger`: registra los errores y las consultas lentas **sin sus parámetros**, porque los loggers de TypeORM imprimen los valores (emails, teléfonos, direcciones). No lo sustituyas ni actives `logging: true`.
+- El seed vive en `src/shared/infrastructure/database/seeds/` (`pnpm seed`), valida cada producto con `Product.create` y se puede repetir sin tocar el stock. Las imágenes del catálogo las sirve el frontend desde `apps/frontend/public/products/`.
+- Los e2e usan la base de datos `payments_test` de `docker-compose.yml`; `test/global-setup.ts` le aplica las migraciones antes de empezar y se ejecutan en serie (`maxWorkers: 1`) porque comparten la base de datos. En CI, el workflow del backend levanta un PostgreSQL propio. Los *builders* de props de cada entidad están en `test/fixtures/entities.ts`.
+
+## Datos y seguridad
+
+- Montos siempre enteros en centavos de COP.
+- Las operaciones de stock (reservar, reducir, liberar) son atómicas y van dentro de una transacción de base de datos.
+- Nunca registres en logs el token de tarjeta, las llaves de la pasarela ni datos personales completos.
+- Validación global con `whitelist` y `forbidNonWhitelisted`; cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos).
+
+## Tests
+
+- **Jest** es el framework obligatorio: los mocks son `jest.fn()` y `jest.spyOn()`, no `vi.fn()`. La configuración está en `jest.config.ts` (unitarios) y `test/jest-e2e.json` (e2e).
+- Los tests unitarios van junto al código como `*.spec.ts`; los e2e, en `test/`.
+- Comandos: `pnpm test`, `pnpm test:cov` y `pnpm test:e2e`.
+- Prueba los casos de uso con los puertos simulados, cubriendo tanto el camino `ok` como cada `fail`.
+- Cobertura mínima del 80 % en todas las métricas. Se excluyen `main.ts`, los `*.module.ts`, las migraciones y los seeds.
+
+## Estilo
+
+- Prettier con comillas simples y comas finales (`.prettierrc`); lint con `pnpm lint` (oxlint).
+- `src/main.ts` crea la app y escucha en `PORT` (3000 por defecto). `AppController` y `AppService` son ejemplos del generador y se eliminarán.

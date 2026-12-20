@@ -1,0 +1,10 @@
+.env
+node_modules
+.turbo
+.next
+dist
+build
+.pnp.*
+.yarn/install-state.gz
+coverage
+*.tsbuildinfo

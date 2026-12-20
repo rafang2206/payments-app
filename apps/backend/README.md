@@ -1,0 +1,145 @@
+# backend
+
+API REST del checkout, en NestJS 12 (TypeScript, CommonJS) con arquitectura hexagonal y Railway Oriented Programming.
+
+> La documentación de los endpoints (Swagger) se añadirá con la tarea B14 del [backlog](../../docs/BACKLOG.md).
+
+## Configuración
+
+```bash
+cp .env.example .env
+```
+
+Copia la plantilla y rellena los valores. La app valida las variables al arrancar y se detiene, indicando cuáles faltan o son inválidas, si algo no cuadra. Solo acepta llaves del entorno sandbox de la pasarela.
+
+| Variable | Obligatoria | Descripción |
+|---|---|---|
+| `NODE_ENV` | No (`development`) | `development`, `test` o `production` |
+| `PORT` | No (`3000`) | Puerto HTTP |
+| `DATABASE_URL` | Sí | URL de PostgreSQL |
+| `PAYMENT_API_URL` | Sí | URL HTTPS de la API sandbox de la pasarela |
+| `PAYMENT_PUBLIC_KEY` | Sí | Llave pública sandbox (`pub_...`) |
+| `PAYMENT_PRIVATE_KEY` | Sí | Llave privada sandbox (`prv_...`) |
+| `PAYMENT_INTEGRITY_SECRET` | Sí | Secreto para la firma de integridad de las transacciones |
+| `PAYMENT_EVENTS_SECRET` | Sí | Secreto para validar los eventos (webhooks) |
+| `BASE_FEE_IN_CENTS` | Sí | Tarifa base, en centavos de COP |
+| `DELIVERY_FEE_IN_CENTS` | Sí | Tarifa de envío, en centavos de COP |
+| `RESERVATION_TTL_MINUTES` | No (`15`) | Minutos que dura una reserva de stock sin pago enviado |
+| `CORS_ORIGINS` | No (`http://localhost:5173`) | Orígenes permitidos, separados por comas |
+
+## Base de datos
+
+PostgreSQL con TypeORM. Desde la raíz del repositorio, `docker compose up -d` levanta la base de datos local (`payments`) y la de los tests e2e (`payments_test`).
+
+El esquema solo cambia mediante migraciones versionadas, en `src/shared/infrastructure/database/migrations/`. La app nunca sincroniza el esquema ni aplica migraciones al arrancar: se aplican con `pnpm migration:run`, y los tests e2e las aplican solos a `payments_test` antes de empezar.
+
+```bash
+pnpm migration:generate src/shared/infrastructure/database/migrations/CreateProducts
+```
+
+Genera una migración con las diferencias entre las entidades y el esquema actual de la base de datos de desarrollo. Revísala antes de aplicarla. `pnpm migration:check` falla si alguna entidad cambió sin su migración; el CI lo ejecuta en cada PR.
+
+```bash
+pnpm seed
+```
+
+Carga el catálogo de productos ficticios. Se puede repetir: actualiza los textos, el precio y la imagen, pero nunca toca el stock ni las reservas. Las imágenes son WebP de 800 × 800 y las sirve el frontend desde `apps/frontend/public/products/`.
+
+## Modelo de datos
+
+```mermaid
+erDiagram
+    products ||--o{ stock_reservations : "reserva unidades"
+    products ||--o{ transactions : "se compra en"
+    customers ||--o{ transactions : "hace"
+    transactions ||--o| stock_reservations : "aparta stock con"
+    transactions ||--o| deliveries : "se envía con"
+
+    products {
+        uuid id PK
+        varchar name
+        varchar description
+        bigint price_in_cents "mayor que 0"
+        integer stock "unidades físicas"
+        integer reserved_stock "0 <= reserved_stock <= stock"
+        varchar image_url
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    stock_reservations {
+        uuid id PK
+        uuid product_id FK
+        uuid transaction_id FK "único"
+        integer quantity "mayor que 0"
+        enum status "ACTIVE, CONSUMED, RELEASED"
+        timestamptz expires_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    customers {
+        uuid id PK
+        varchar full_name
+        varchar email "único, en minúsculas"
+        varchar phone
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    transactions {
+        uuid id PK
+        varchar reference "único"
+        enum status "PENDING, APPROVED, DECLINED, ERROR, VOIDED"
+        integer quantity "mayor que 0"
+        bigint product_amount_in_cents
+        bigint base_fee_in_cents
+        bigint delivery_fee_in_cents
+        bigint total_in_cents "suma de los tres anteriores"
+        varchar external_id "id de la pasarela, único, nulo hasta enviar el pago"
+        uuid customer_id FK
+        uuid product_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    deliveries {
+        uuid id PK
+        uuid transaction_id FK "único"
+        varchar address
+        varchar city
+        varchar region
+        varchar postal_code "opcional"
+        enum status "PENDING, ASSIGNED, CANCELLED"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+- **Stock:** lo que se puede vender es `stock - reserved_stock`. Al crear una transacción se reservan unidades (`reserved_stock` sube y el `stock` no cambia). Si el pago se aprueba, bajan los dos; si falla o la reserva vence, solo baja `reserved_stock`.
+- **Montos:** en centavos de COP, como `bigint` para que ningún total se desborde. La base de datos comprueba que el total sea la suma del monto del producto y las tarifas.
+- **Tarjeta:** ninguna tabla guarda el número, el CVC, el titular, el vencimiento ni el token.
+- **Integridad:** cada restricción tiene nombre (`products_reserved_stock_within_stock`, `transactions_total_is_sum`, …), y las claves foráneas usan `ON DELETE RESTRICT` para que no se pueda borrar nada de lo que dependa una compra.
+
+## Scripts
+
+Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
+
+| Script | Qué hace |
+|---|---|
+| `pnpm start:dev` | API en modo watch en `http://localhost:3000` |
+| `pnpm build` | Compila a `dist/` |
+| `pnpm start:prod` | Ejecuta la versión compilada |
+| `pnpm test` | Tests unitarios (Jest) |
+| `pnpm test:cov` | Tests con cobertura; falla por debajo del 80 % |
+| `pnpm test:e2e` | Tests end-to-end contra `payments_test`; aplican antes las migraciones |
+| `pnpm lint` | Lint con oxlint |
+| `pnpm format` | Formato con Prettier |
+| `pnpm format:check` | Comprueba el formato sin cambiar archivos |
+| `pnpm migration:generate <ruta>` | Genera una migración a partir de los cambios en las entidades |
+| `pnpm migration:create <ruta>` | Crea una migración vacía para escribirla a mano |
+| `pnpm migration:run` | Aplica las migraciones pendientes |
+| `pnpm migration:revert` | Revierte la última migración |
+| `pnpm migration:show` | Lista las migraciones y si están aplicadas |
+| `pnpm migration:check` | Falla si las entidades y las migraciones no coinciden |
+| `pnpm migration:run:prod` | Aplica las migraciones desde `dist/`, sin ts-node (despliegue) |
+| `pnpm seed` | Carga los productos de ejemplo; se puede repetir |
+| `pnpm seed:prod` | Igual que `seed`, desde `dist/` (despliegue) |
+
+Las convenciones de código y de arquitectura están en [`AGENTS.md`](AGENTS.md).
