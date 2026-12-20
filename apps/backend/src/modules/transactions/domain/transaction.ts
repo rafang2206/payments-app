@@ -1,0 +1,116 @@
+import { ValidationError } from '../../../shared/domain/domain-error';
+import {
+  nonEmptyText,
+  nonNegativeInteger,
+  positiveInteger,
+} from '../../../shared/domain/guards';
+import { combine, fail, ok, Result } from '../../../shared/domain/result';
+
+export const TransactionStatus = {
+  Pending: 'PENDING',
+  Approved: 'APPROVED',
+  Declined: 'DECLINED',
+  Error: 'ERROR',
+  Voided: 'VOIDED',
+} as const;
+
+export type TransactionStatus =
+  (typeof TransactionStatus)[keyof typeof TransactionStatus];
+
+/** Every amount is charged in Colombian pesos. */
+export const CURRENCY = 'COP';
+
+export interface TransactionProps {
+  id: string;
+  /** Unique reference sent to the payment gateway. */
+  reference: string;
+  status: TransactionStatus;
+  quantity: number;
+  /** Unit price × quantity, in cents of COP. */
+  productAmountInCents: number;
+  baseFeeInCents: number;
+  deliveryFeeInCents: number;
+  /** Product amount + base fee + delivery fee, in cents of COP. */
+  totalInCents: number;
+  /** The gateway's id, set once the payment is sent; `null` before that. */
+  externalId: string | null;
+  customerId: string;
+  productId: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * A purchase of one product by one customer. It stores the amounts the server
+ * computed, never card data or the card token.
+ */
+export class Transaction {
+  readonly id: string;
+  readonly reference: string;
+  readonly status: TransactionStatus;
+  readonly quantity: number;
+  readonly productAmountInCents: number;
+  readonly baseFeeInCents: number;
+  readonly deliveryFeeInCents: number;
+  readonly totalInCents: number;
+  readonly externalId: string | null;
+  readonly customerId: string;
+  readonly productId: string;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+
+  private constructor(props: TransactionProps) {
+    this.id = props.id;
+    this.reference = props.reference;
+    this.status = props.status;
+    this.quantity = props.quantity;
+    this.productAmountInCents = props.productAmountInCents;
+    this.baseFeeInCents = props.baseFeeInCents;
+    this.deliveryFeeInCents = props.deliveryFeeInCents;
+    this.totalInCents = props.totalInCents;
+    this.externalId = props.externalId;
+    this.customerId = props.customerId;
+    this.productId = props.productId;
+    this.createdAt = props.createdAt;
+    this.updatedAt = props.updatedAt;
+  }
+
+  /** Builds a transaction, checking every invariant. */
+  static create(props: TransactionProps): Result<Transaction, ValidationError> {
+    return combine([
+      nonEmptyText('reference', props.reference, 64),
+      positiveInteger('quantity', props.quantity),
+      positiveInteger('productAmountInCents', props.productAmountInCents),
+      nonNegativeInteger('baseFeeInCents', props.baseFeeInCents),
+      nonNegativeInteger('deliveryFeeInCents', props.deliveryFeeInCents),
+      positiveInteger('totalInCents', props.totalInCents),
+    ] as const).flatMap(([reference]) =>
+      props.totalInCents !==
+      props.productAmountInCents +
+        props.baseFeeInCents +
+        props.deliveryFeeInCents
+        ? fail(
+            new ValidationError(
+              'INVALID_TOTAL_IN_CENTS',
+              'totalInCents must be the sum of the product amount and the fees',
+            ),
+          )
+        : ok(new Transaction({ ...props, reference })),
+    );
+  }
+
+  /** Rebuilds a transaction that was already valid when it was stored. */
+  static restore(props: TransactionProps): Transaction {
+    return new Transaction(props);
+  }
+
+  /** Whether the transaction still waits for a final status. */
+  get isPending(): boolean {
+    return this.status === TransactionStatus.Pending;
+  }
+
+  /** Whether the payment was already sent to the gateway. */
+  get wasSentToGateway(): boolean {
+    return this.externalId !== null;
+  }
+}

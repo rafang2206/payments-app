@@ -64,6 +64,12 @@ pnpm --filter backend migration:run
 Aplica las migraciones a la base de datos de desarrollo. Necesita el `.env` del backend (ver [`apps/backend/README.md`](apps/backend/README.md)).
 
 ```bash
+pnpm --filter backend seed
+```
+
+Carga los productos de ejemplo. El modelo de datos está en [`apps/backend/README.md`](apps/backend/README.md#modelo-de-datos).
+
+```bash
 pnpm dev:backend
 ```
 

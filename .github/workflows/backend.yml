@@ -88,9 +88,17 @@ jobs:
       - name: End-to-end tests
         run: pnpm test:e2e
 
-      # The production entry point must find the compiled migrations too.
-      - name: Check compiled migrations
-        run: pnpm migration:run:prod
+      # Fails when an ORM entity changed without a migration for it.
+      - name: Check the migrations match the entities
+        run: pnpm migration:check
+        env:
+          DATABASE_URL: postgresql://payments:payments@localhost:5432/payments_test
+
+      # The production entry points must find the compiled migrations and seeds.
+      - name: Check compiled migrations and seed
+        run: |
+          pnpm migration:run:prod
+          pnpm seed:prod
         env:
           DATABASE_URL: postgresql://payments:payments@localhost:5432/payments_test
 

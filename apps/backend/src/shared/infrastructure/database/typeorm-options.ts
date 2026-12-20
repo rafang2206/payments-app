@@ -2,6 +2,8 @@ import { extname, join } from 'node:path';
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import type { DataSourceOptions } from 'typeorm';
 import type { AppConfig } from '../config/app-config.service';
+import { RedactedTypeOrmLogger } from './redacted-typeorm.logger';
+import { SnakeNamingStrategy } from './snake-naming.strategy';
 
 // `.ts` when running from source (Jest, the TypeORM CLI through ts-node) and
 // `.js` when running from `dist/`. Matching on it keeps the globs from also
@@ -29,8 +31,9 @@ export const MIGRATIONS_GLOB = join(__dirname, 'migrations', `*${extension}`);
  *
  * The schema only changes through migrations: `synchronize` is off everywhere,
  * and migrations are applied as an explicit step (`pnpm migration:run`), never
- * when the app boots. Queries are not logged, so that customer data never
- * reaches the logs.
+ * when the app boots. Queries and their parameters are never logged, so that
+ * customer data does not reach the logs; failures and queries slower than one
+ * second are logged without parameters.
  */
 export function buildDataSourceOptions(databaseUrl: string): DataSourceOptions {
   return {
@@ -39,9 +42,12 @@ export function buildDataSourceOptions(databaseUrl: string): DataSourceOptions {
     entities: [ENTITIES_GLOB],
     migrations: [MIGRATIONS_GLOB],
     migrationsTableName: 'migrations',
+    namingStrategy: new SnakeNamingStrategy(),
     synchronize: false,
     migrationsRun: false,
+    logger: new RedactedTypeOrmLogger(),
     logging: ['error', 'warn', 'migration'],
+    maxQueryExecutionTime: 1000,
   };
 }
 
