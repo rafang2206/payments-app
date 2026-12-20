@@ -33,8 +33,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | ✅ Hecho |
 | I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ✅ Hecho |
 | B1 | Regenerar el backend en CommonJS con Jest y umbral de cobertura del 80 % | — | ✅ Hecho |
-| B2 | Configuración de entorno validada y `.env.example` | B1 | 🟦 En progreso |
-| F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ⬜ Pendiente |
+| B2 | Configuración de entorno validada y `.env.example` | B1 | ✅ Hecho |
+| F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | 🟦 En progreso |
 | F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ⬜ Pendiente |
 | I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | ⬜ Pendiente |
 
@@ -146,9 +146,11 @@ Criterios de aceptación:
 
 **F1 — Tests y entorno del frontend**
 - Jest con `jsdom`, `@testing-library/react`, `@testing-library/user-event` y `jest-dom`.
-- Transformación de TypeScript/JSX y de `import.meta.env` para que el código de Vite funcione dentro de Jest.
-- `pnpm test` y `pnpm test:cov` con umbral del 80 %.
-- Variables `VITE_API_URL`, `VITE_PAYMENT_API_URL` y `VITE_PAYMENT_PUBLIC_KEY` en un módulo de configuración tipado, con `.env.example`.
+- Transformación con Babel 7 (configurada dentro de `jest.config.js`, sin afectar al build de Vite), con `import.meta.env` reescrito a `process.env` en los tests.
+- `pnpm test` y `pnpm test:cov` con umbral del 80 %, y `pnpm typecheck` (`tsc --noEmit`), ya que Babel no comprueba tipos.
+- Variables `VITE_API_URL`, `VITE_PAYMENT_API_URL` y `VITE_PAYMENT_PUBLIC_KEY` en un módulo de configuración tipado (`src/shared/config`) que valida al arrancar y rechaza llaves de producción, con `.env.example`.
+- Las devtools de TanStack se cargan de forma diferida solo en desarrollo, para que no entren en los tests ni en el bundle de producción.
+- ESLint actualizado a la versión 10 que pide `@tanstack/eslint-config`.
 
 **F2 — Store de Redux**
 - Redux Toolkit siguiendo Flux: acciones, reducers y selectores, y *thunks* para los efectos.
