@@ -52,6 +52,13 @@ src/
 - Los adaptadores convierten las excepciones externas (red, ORM, pasarela) en `Result` fallidos con errores de dominio.
 - Un filtro o mapper en `infrastructure/http` traduce cada error de dominio a su código HTTP (400, 404, 409, 422, 502) sin exponer trazas.
 
+## Configuración
+
+- Las variables de entorno se validan al arrancar con el esquema de Zod de `src/shared/infrastructure/config/env.schema.ts`. Toda variable nueva se añade ahí, a `.env.example` y a `test/fixtures/env.ts`.
+- El código inyecta `AppConfig` (acceso tipado y agrupado); nunca lee `process.env` ni usa `ConfigService` directamente.
+- Las opciones de otros módulos que dependan de la configuración usan `forRootAsync` con `AppConfig` inyectado.
+- Los tests usan solo valores falsos (`test/fixtures/env.ts`); los e2e los cargan con `test/setup-env.ts`.
+
 ## Datos y seguridad
 
 - Montos siempre enteros en centavos de COP.

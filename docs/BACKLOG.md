@@ -31,9 +31,9 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
 | I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | ✅ Hecho |
-| I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | 🟦 En progreso |
+| I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ✅ Hecho |
 | B1 | Regenerar el backend en CommonJS con Jest y umbral de cobertura del 80 % | — | ✅ Hecho |
-| B2 | Configuración de entorno validada y `.env.example` | B1 | ⬜ Pendiente |
+| B2 | Configuración de entorno validada y `.env.example` | B1 | 🟦 En progreso |
 | F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ⬜ Pendiente |
 | F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ⬜ Pendiente |
 | I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | ⬜ Pendiente |
@@ -138,8 +138,10 @@ Criterios de aceptación:
 - `coverageThreshold` global del 80 % en sentencias, ramas, funciones y líneas, excluyendo `main.ts`, módulos, migraciones y seeds.
 
 **B2 — Configuración de entorno**
-- `@nestjs/config` con un esquema de validación: la app no arranca si falta una variable.
-- Variables: `DATABASE_URL`, `PAYMENT_API_URL`, `PAYMENT_PUBLIC_KEY`, `PAYMENT_PRIVATE_KEY`, `PAYMENT_INTEGRITY_SECRET`, `PAYMENT_EVENTS_SECRET`, `BASE_FEE`, `DELIVERY_FEE`, `RESERVATION_TTL_MINUTES`, `CORS_ORIGIN`.
+- `@nestjs/config` con un esquema de Zod: la app no arranca si falta una variable o tiene un valor inválido.
+- Variables: `NODE_ENV`, `PORT`, `DATABASE_URL`, `PAYMENT_API_URL`, `PAYMENT_PUBLIC_KEY`, `PAYMENT_PRIVATE_KEY`, `PAYMENT_INTEGRITY_SECRET`, `PAYMENT_EVENTS_SECRET`, `BASE_FEE_IN_CENTS`, `DELIVERY_FEE_IN_CENTS`, `RESERVATION_TTL_MINUTES`, `CORS_ORIGINS`.
+- Se rechazan las llaves y secretos de producción, para garantizar que solo se use el sandbox.
+- Servicio `AppConfig` con acceso tipado y agrupado (pasarela, tarifas, CORS); el resto del código no lee `process.env`.
 - `.env.example` sin valores reales.
 
 **F1 — Tests y entorno del frontend**
