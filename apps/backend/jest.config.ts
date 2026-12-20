@@ -19,7 +19,15 @@ const config: Config = {
     // the decorator metadata of every injected constructor, which coverage then
     // reports as untested branches. Full type information avoids those guards
     // and also makes ts-jest type-check the tests.
-    '^.+\\.(t|j)s$': ['ts-jest', { tsconfig: { isolatedModules: false } }],
+    // TS151002 only warns that `nodenext` is untested by ts-jest without
+    // isolatedModules; this package is CommonJS, so it compiles to CommonJS.
+    '^.+\\.(t|j)s$': [
+      'ts-jest',
+      {
+        tsconfig: { isolatedModules: false },
+        diagnostics: { ignoreCodes: [151002] },
+      },
+    ],
   },
   moduleNameMapper: pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
   collectCoverageFrom: [
