@@ -4,7 +4,7 @@ API REST en NestJS. Las reglas globales del proyecto están en el `AGENTS.md` de
 
 ## NestJS
 
-La versión de NestJS de esta app (12) probablemente es más nueva que la que conoces. https://docs.nestjs.com/llms.txt indexa su documentación, con una página en markdown por capítulo: busca ahí antes de fiarte de la memoria. Las skills oficiales de Nest están en `.claude/skills/` y se actualizan con `npx @nestjs/skills add` (instálalas solo para Claude Code, para no volver a crear `.agents/`). La skill de testing asume Vitest en proyectos ESM, pero aquí manda `package.json`: este proyecto usa Jest.
+La versión de NestJS de esta app (12) probablemente es más nueva que la que conoces. https://docs.nestjs.com/llms.txt indexa su documentación, con una página en markdown por capítulo: busca ahí antes de fiarte de la memoria. Las skills oficiales de Nest están en `.claude/skills/` y se actualizan con `npx @nestjs/skills@latest add --agent claude` (solo para Claude Code, para no volver a crear `.agents/`). Varias skills describen proyectos ESM con Vitest; este proyecto es CommonJS con Jest, y en lo que difieran manda lo que dice este archivo.
 
 Antes de añadir una librería o escribir algo propio, revisa si Nest tiene un paquete oficial. Los que aplican a este proyecto:
 
@@ -15,7 +15,10 @@ Antes de añadir una librería o escribir algo propio, revisa si Nest tiene un p
 - Tareas programadas: [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md). Reintentos y timeouts: [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md).
 - Idempotencia: [`@nestjs/idempotency`](https://docs.nestjs.com/reliability/idempotency.md). Webhooks: [`@nestjs/webhooks`](https://docs.nestjs.com/http/webhooks.md).
 
-Los paquetes de Nest son solo ESM, y este proyecto también: los imports relativos terminan en `.js` y `__dirname` no existe (usa `import.meta.dirname`).
+Este proyecto es **CommonJS** (generado con `nest new --type cjs`, que es la variante con Jest). Los paquetes de Nest son solo ESM y se cargan mediante `require(esm)`, que necesita Node.js 20.19+ o 22.12+. En consecuencia:
+- Los imports relativos van **sin** extensión (`import { AppService } from './app.service'`).
+- No uses `import.meta`; `__dirname` está disponible.
+- No añadas `"type": "module"` al `package.json`.
 
 ## Arquitectura hexagonal (Ports & Adapters)
 
@@ -58,7 +61,7 @@ src/
 
 ## Tests
 
-- **Jest** es el framework obligatorio (la migración desde Vitest se hace en B1): los mocks son `jest.fn()`, no `vi.fn()`.
+- **Jest** es el framework obligatorio: los mocks son `jest.fn()` y `jest.spyOn()`, no `vi.fn()`. La configuración está en `jest.config.ts` (unitarios) y `test/jest-e2e.json` (e2e).
 - Los tests unitarios van junto al código como `*.spec.ts`; los e2e, en `test/`.
 - Comandos: `pnpm test`, `pnpm test:cov` y `pnpm test:e2e`.
 - Prueba los casos de uso con los puertos simulados, cubriendo tanto el camino `ok` como cada `fail`.

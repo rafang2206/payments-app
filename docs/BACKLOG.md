@@ -30,9 +30,9 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | 🟨 En revisión |
+| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | ✅ Hecho |
 | I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ⬜ Pendiente |
-| B1 | Cambiar Vitest por Jest con un umbral de cobertura del 80 % | — | ⬜ Pendiente |
+| B1 | Regenerar el backend en CommonJS con Jest y umbral de cobertura del 80 % | — | 🟦 En progreso |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ⬜ Pendiente |
 | F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ⬜ Pendiente |
 | F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ⬜ Pendiente |
@@ -131,8 +131,9 @@ Criterios de aceptación:
 - Revisión: el nombre de la pasarela no aparece en ningún archivo del repo.
 
 **B1 — Jest en el backend**
-- Se quitan Vitest y su configuración; se instalan `jest`, `ts-jest` y `@types/jest`.
-- Riesgo: el proyecto y los paquetes de Nest 12 son solo ESM, y Jest trata ESM como experimental. Hay que probar primero `ts-jest` en modo ESM (`node --experimental-vm-modules`) y, si no funciona de forma estable, valorar alternativas antes de escribir tests.
+- El backend se regenera con `nest new --type cjs`, la variante oficial de Nest 12 con Jest (la variante ESM usa Vitest). Los paquetes de Nest, que son solo ESM, se cargan con `require(esm)` (Node.js 20.19+ o 22.12+).
+- Se conservan `AGENTS.md` (adaptado a CommonJS), `CLAUDE.md`, `.gitignore` y las skills de `.claude/skills/`.
+- `ts-jest` compila sin `isolatedModules` para que los metadatos de inyección de dependencias no cuenten como ramas sin cubrir.
 - `pnpm test`, `pnpm test:cov` y `pnpm test:e2e` funcionan.
 - `coverageThreshold` global del 80 % en sentencias, ramas, funciones y líneas, excluyendo `main.ts`, módulos, migraciones y seeds.
 
