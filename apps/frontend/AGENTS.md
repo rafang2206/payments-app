@@ -32,8 +32,11 @@ src/
 
 - La UI despacha acciones; los efectos (llamadas a la API y a la pasarela) viven en *thunks*; los componentes leen con selectores.
 - Los componentes no llaman a `fetch` directamente.
-- Se persiste en localStorage solo una lista blanca (`checkout`, `transaction`), con versión de esquema para descartar datos antiguos.
-- **El slice `card` nunca se persiste.** El número, el CVC, el titular, el vencimiento y el token de la tarjeta solo existen en memoria, y el formulario se limpia al tokenizar. Si el usuario recarga antes de pagar, vuelve a introducir la tarjeta.
+- El store se crea en `src/app/store.ts` (`makeStore` para tests, `setupStore` para la app). En los componentes usa `useAppDispatch` y `useAppSelector` de `src/app/hooks.ts`.
+- Cada slice exporta sus acciones con nombres en pasado que describen lo ocurrido (`checkoutStarted`, `cardTokenized`) y sus selectores mediante `selectors` del slice.
+- Se persiste en localStorage solo una lista blanca (`checkout`, `transaction`), en `src/app/persistence.ts`, con versión de esquema (`STORAGE_VERSION`) y validación de la estructura al cargar. Si cambias la forma de un slice persistido, sube la versión y actualiza la validación.
+- **El slice `card` nunca se persiste.** Solo guarda en memoria el token, la marca, los últimos 4 dígitos y las cuotas. El número, el CVC, el titular y el vencimiento nunca entran al store: viven en el estado local del formulario, que se limpia al tokenizar. Si el usuario recarga antes de pagar, vuelve a introducir la tarjeta.
+- `checkoutReset` termina el flujo y limpia el checkout, la tarjeta y la transacción.
 - Al recargar se restaura el paso del flujo. Si hay una transacción `PENDING`, se retoma la consulta de su estado; nunca se vuelve a cobrar.
 
 ## UI y UX
