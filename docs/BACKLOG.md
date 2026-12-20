@@ -15,6 +15,13 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 **Ramas:** `feature/<ID>-descripcion-corta` (ej. `feature/B1-jest-setup`), con un PR hacia `develop` por tarea.
 **Commits:** `<tipo>(<ID>): mensaje` (ej. `feat(B6): add products endpoint`).
 
+### Definición de hecho (aplica a todas las tareas)
+
+- Incluye sus tests unitarios con Jest; la cobertura del proyecto no baja del 80 %.
+- Lint y CI en verde.
+- Ningún archivo menciona el nombre de la pasarela; ningún secreto entra al repo.
+- En el backend, los casos de uso devuelven `Result` (ROP) y los controllers no contienen lógica de negocio.
+
 ---
 
 ## Tablero
@@ -26,8 +33,9 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | — | ⬜ Pendiente |
 | B1 | Cambiar Vitest por Jest con un umbral de cobertura del 80 % | — | ⬜ Pendiente |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ⬜ Pendiente |
-| F1 | Jest y React Testing Library con un umbral de cobertura del 80 % | — | ⬜ Pendiente |
-| F2 | Store de Redux Toolkit con persistencia en localStorage | F1 | ⬜ Pendiente |
+| F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ⬜ Pendiente |
+| F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ⬜ Pendiente |
+| I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | ⬜ Pendiente |
 
 ### Fase 1 — Núcleo del backend
 
@@ -36,19 +44,20 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | ⬜ Pendiente |
 | B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ⬜ Pendiente |
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ⬜ Pendiente |
-| B6 | Endpoints `GET /products` y `GET /products/:id` | B5 | ⬜ Pendiente |
-| B7 | Adaptador de la pasarela de pagos | B3 | ⬜ Pendiente |
+| B6 | Endpoints de productos y stock | B5 | ⬜ Pendiente |
+| B7 | Endpoints de clientes y entregas | B5 | ⬜ Pendiente |
+| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ⬜ Pendiente |
 
 ### Fase 2 — Flujo de pago en el backend
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B8 | Caso de uso: crear la transacción en `PENDING` | B5 | ⬜ Pendiente |
-| B9 | Caso de uso: procesar el pago con la pasarela | B7, B8 | ⬜ Pendiente |
-| B10 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B9 | ⬜ Pendiente |
-| B11 | `GET /transactions/:id` para consulta y recuperación | B8 | ⬜ Pendiente |
-| B12 | Webhook de eventos de la pasarela con validación de firma (opcional) | B10 | ⬜ Pendiente |
-| B13 | Swagger, validación global, filtro de errores y seguridad | B6 | ⬜ Pendiente |
+| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ⬜ Pendiente |
+| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ⬜ Pendiente |
+| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ⬜ Pendiente |
+| B12 | `GET /transactions/:id` con sincronización del estado | B11 | ⬜ Pendiente |
+| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ⬜ Pendiente |
+| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ⬜ Pendiente |
 
 ### Fase 3 — Frontend del checkout
 
@@ -57,9 +66,9 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F3 | Layout mobile-first, design tokens y componentes base | F1 | ⬜ Pendiente |
 | F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ⬜ Pendiente |
 | F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ⬜ Pendiente |
-| F6 | Tokenización de la tarjeta en el cliente y token de aceptación | F5, B7 | ⬜ Pendiente |
+| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ⬜ Pendiente |
 | F7 | Pantalla 3: resumen en backdrop | F5 | ⬜ Pendiente |
-| F8 | Integración del pago: crear transacción y consultar estado | F6, F7, B9 | ⬜ Pendiente |
+| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ⬜ Pendiente |
 | F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ⬜ Pendiente |
 | F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ⬜ Pendiente |
 | F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ⬜ Pendiente |
@@ -68,19 +77,32 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B14 | Cobertura de tests unitarios del backend por encima del 80 % | B13 | ⬜ Pendiente |
-| F12 | Cobertura de tests unitarios del frontend por encima del 80 % | F11 | ⬜ Pendiente |
-| I2 | CI con GitHub Actions: lint, tests y cobertura en cada PR | B14, F12 | ⬜ Pendiente |
+| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | ⬜ Pendiente |
+| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ⬜ Pendiente |
 
 ### Fase 5 — Despliegue y entrega
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I3 | Dockerfile del backend | B13 | ⬜ Pendiente |
+| I3 | Dockerfile del backend | B14 | ⬜ Pendiente |
 | I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ⬜ Pendiente |
-| I5 | Despliegue de la API en AWS con HTTPS | I3, I4 | ⬜ Pendiente |
+| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ⬜ Pendiente |
 | I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ⬜ Pendiente |
-| I7 | README final: arquitectura, modelo de datos, Swagger o Postman, cobertura y enlaces | I5, I6 | ⬜ Pendiente |
+| I7 | README final y colección de Postman | I5, I6, B15, F12 | ⬜ Pendiente |
+
+---
+
+## Decisiones de diseño
+
+1. **No se almacena ningún dato de tarjeta.** La tarjeta se tokeniza en el navegador con la llave pública. El número, el CVC, el titular, el vencimiento y el token nunca se guardan: ni en la base de datos, ni en localStorage, ni en el estado persistido de Redux. El token vive solo en memoria y se envía una única vez al backend para el cobro; el backend lo reenvía a la pasarela y lo descarta. Si el usuario recarga antes de pagar, vuelve a introducir la tarjeta.
+2. **Reservar stock y reducir stock son operaciones distintas.**
+   - Cada producto tiene `stock` (unidades físicas) y `reservedStock` (unidades apartadas por transacciones en curso). Las unidades disponibles para vender son `stock - reservedStock`, y eso es lo que ve el cliente.
+   - **Reserva:** al crear la transacción `PENDING` se aparta la cantidad de forma atómica (`reservedStock += cantidad` solo si `stock - reservedStock >= cantidad`). El `stock` no cambia.
+   - **Reducción:** solo cuando el pago queda `APPROVED`, en una misma transacción de base de datos: `stock -= cantidad` y `reservedStock -= cantidad`. La reserva queda `CONSUMED`.
+   - **Liberación:** si el pago queda `DECLINED`, `ERROR` o `VOIDED`, solo `reservedStock -= cantidad`. La reserva queda `RELEASED`. El `stock` nunca se toca.
+   - **Caducidad:** una reserva cuya transacción nunca llegó a enviarse a la pasarela se libera tras `RESERVATION_TTL_MINUTES`. Una transacción ya enviada no caduca: espera el estado final de la pasarela, así que nunca se aprueba un pago sin su unidad apartada.
+3. **Los montos se calculan siempre en el servidor**, en centavos de COP. El frontend solo muestra el desglose que devuelve la API.
+4. **La API usa la URL de sandbox** (`UAT_SANDBOX_URL`) con las llaves `stagtest`, nunca la de producción.
 
 ---
 
@@ -97,137 +119,163 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 **B1 — Jest en el backend**
 - Se quitan Vitest y su configuración; se instalan `jest`, `ts-jest` y `@types/jest`.
 - `pnpm test`, `pnpm test:cov` y `pnpm test:e2e` funcionan.
-- `coverageThreshold` global del 80 %, excluyendo `main.ts`, módulos, migraciones y seeds.
+- `coverageThreshold` global del 80 % en sentencias, ramas, funciones y líneas, excluyendo `main.ts`, módulos, migraciones y seeds.
 
 **B2 — Configuración de entorno**
 - `@nestjs/config` con un esquema de validación: la app no arranca si falta una variable.
-- Variables: `DATABASE_URL`, `PAYMENT_API_URL`, `PAYMENT_PUBLIC_KEY`, `PAYMENT_PRIVATE_KEY`, `PAYMENT_INTEGRITY_SECRET`, `PAYMENT_EVENTS_SECRET`, `BASE_FEE`, `DELIVERY_FEE`, `CORS_ORIGIN`.
+- Variables: `DATABASE_URL`, `PAYMENT_API_URL`, `PAYMENT_PUBLIC_KEY`, `PAYMENT_PRIVATE_KEY`, `PAYMENT_INTEGRITY_SECRET`, `PAYMENT_EVENTS_SECRET`, `BASE_FEE`, `DELIVERY_FEE`, `RESERVATION_TTL_MINUTES`, `CORS_ORIGIN`.
 - `.env.example` sin valores reales.
 
-**F1 — Tests en el frontend**
+**F1 — Tests y entorno del frontend**
 - Jest con `jsdom`, `@testing-library/react`, `@testing-library/user-event` y `jest-dom`.
+- Transformación de TypeScript/JSX y de `import.meta.env` para que el código de Vite funcione dentro de Jest.
 - `pnpm test` y `pnpm test:cov` con umbral del 80 %.
+- Variables `VITE_API_URL`, `VITE_PAYMENT_API_URL` y `VITE_PAYMENT_PUBLIC_KEY` en un módulo de configuración tipado, con `.env.example`.
 
 **F2 — Store de Redux**
-- Redux Toolkit con *slices* `product`, `checkout` (paso actual, entrega, datos de tarjeta no sensibles) y `transaction`.
-- Persistencia en localStorage con lista blanca: nunca se guardan el número de tarjeta ni el CVC.
-- Tests de los reducers y de la persistencia.
+- Redux Toolkit siguiendo Flux: acciones, reducers y selectores, y *thunks* para los efectos.
+- *Slices* `product`, `checkout` (paso actual, cliente, entrega), `card` (solo en memoria) y `transaction` (id, referencia, estado, desglose).
+- Persistencia en localStorage con lista blanca y versión de esquema: el slice `card` queda excluido, así que ningún dato de tarjeta ni el token llegan a localStorage.
+- Tests de los reducers, los selectores y la persistencia.
+
+**I2 — CI**
+- Un workflow por app que ejecuta lint, tests con cobertura y `pnpm audit` en cada PR hacia `develop` y `main`.
+- El PR falla si la cobertura baja del 80 %.
 
 ### Fase 1
 
 **B3 — Arquitectura hexagonal y ROP**
 - Carpetas: `domain/` (entidades, value objects, puertos), `application/` (casos de uso), `infrastructure/` (controllers, repositorios del ORM, adaptadores HTTP).
 - Tipo `Result<T, E>` con `ok`, `fail`, `map`, `flatMap` y `match`, con tests.
-- Los controllers solo traducen HTTP ↔ caso de uso y no contienen lógica de negocio.
+- Los controllers solo traducen HTTP ↔ caso de uso.
 
 **B4 — Base de datos**
 - `docker-compose.yml` con PostgreSQL local.
 - ORM elegido (TypeORM o Prisma) con migraciones versionadas.
 
 **B5 — Modelo de datos y seed**
-- `Product` (id, nombre, descripción, precio en centavos, stock, imagen).
-- `Customer` (id, nombre, email, teléfono).
-- `Transaction` (id, referencia, estado, monto del producto, tarifa base, tarifa de envío, total, id externo, cliente, producto, fechas).
-- `Delivery` (id, transacción, dirección, ciudad, región, código postal, estado).
-- Seed con 3 a 5 productos ficticios.
+- `Product` (id, nombre, descripción, precio en centavos, `stock`, `reservedStock`, imagen), con la restricción `0 <= reservedStock <= stock`.
+- `StockReservation` (id, producto, transacción, cantidad, estado: `ACTIVE`, `CONSUMED` o `RELEASED`, vencimiento, fechas).
+- `Customer` (id, nombre, email único, teléfono).
+- `Transaction` (id, referencia única, estado, cantidad, monto del producto, tarifa base, tarifa de envío, total, id externo de la pasarela, cliente, producto, fechas). Ninguna tabla guarda datos de tarjeta ni el token.
+- `Delivery` (id, transacción, dirección, ciudad, región, código postal, estado: `PENDING`, `ASSIGNED` o `CANCELLED`).
+- Seed con 3 a 5 productos ficticios con imágenes optimizadas (WebP, tamaño fijo).
 - Diagrama del modelo para el README.
 
-**B6 — Productos**
-- `GET /products` y `GET /products/:id`; un id inexistente devuelve 404.
-- Casos de uso y repositorios con tests.
+**B6 — Productos y stock**
+- `GET /products`, `GET /products/:id` y `GET /products/:id/stock` (consulta ligera para refrescar el stock).
+- Las respuestas incluyen `stock`, `reservedStock` y `availableStock` (`stock - reservedStock`).
+- Un id inexistente o mal formado devuelve 404 o 400.
+- No hay endpoint para crear productos.
 
-**B7 — Adaptador de la pasarela**
-- Puerto `PaymentGatewayPort` y su adaptador HTTP.
-- Funciones: obtener el token de aceptación del comercio, crear la transacción con la firma de integridad (SHA256 de referencia, monto en centavos, moneda y secreto) y consultar una transacción por id.
-- Todas las llamadas devuelven `Result`; los errores de red y de la pasarela se convierten en errores de dominio.
+**B7 — Clientes y entregas**
+- `POST /customers`: crea o actualiza el cliente por email (201 o 200).
+- `GET /customers/:id`.
+- `GET /deliveries/:id` y `PATCH /deliveries/:id` para corregir la dirección mientras la transacción siga en `PENDING` (409 si no).
+- Validaciones de email, teléfono y campos obligatorios.
+
+**B8 — Adaptador de la pasarela**
+- Puerto `PaymentGatewayPort` y su adaptador HTTP contra la URL de sandbox.
+- Funciones: obtener los tokens de aceptación del comercio, crear la transacción con la firma de integridad (SHA256 de referencia, monto en centavos, moneda y secreto) y consultar una transacción por id.
+- Todas las llamadas devuelven `Result`; los errores de red, los tiempos de espera y los errores de la pasarela se convierten en errores de dominio.
+- La llave privada y los secretos nunca aparecen en logs ni en respuestas.
 - Tests con el cliente HTTP simulado.
 
 ### Fase 2
 
-**B8 — Crear la transacción PENDING**
-- `POST /transactions` recibe el producto, la cantidad, el cliente y la entrega.
-- Valida que el producto exista y que haya stock suficiente.
-- Calcula el total en el servidor (precio + tarifa base + tarifa de envío) y nunca confía en montos enviados por el cliente.
-- Guarda el cliente, la transacción `PENDING` con una referencia única y la entrega asociada.
-- Devuelve el id, la referencia y el desglose de montos.
+**B9 — Crear la transacción PENDING**
+- `POST /transactions` recibe el producto, la cantidad, el id del cliente y los datos de entrega.
+- Valida que el producto exista y que la cantidad sea positiva.
+- Reserva la cantidad de forma atómica (`reservedStock += cantidad` solo si `stock - reservedStock >= cantidad`) y crea la `StockReservation` en `ACTIVE` con su vencimiento. Si no hay unidades disponibles, responde 409. El `stock` no cambia.
+- Calcula el total en el servidor (precio × cantidad + tarifa base + tarifa de envío).
+- Guarda la transacción con una referencia única y crea la entrega en `PENDING`.
+- Devuelve 201 con el id, la referencia y el desglose de montos.
 
-**B9 — Procesar el pago**
-- `POST /transactions/:id/pay` recibe el token de la tarjeta, las cuotas y el token de aceptación.
-- Llama a la pasarela y consulta el estado hasta que sea final o se agote un tiempo límite.
-- Es idempotente: una transacción que ya no está en `PENDING` no se vuelve a cobrar.
+**B10 — Procesar el pago**
+- `POST /transactions/:id/payment` recibe el token de la tarjeta, las cuotas y los tokens de aceptación.
+- Comprueba que la reserva siga `ACTIVE` y no haya vencido; si no, responde 409 sin llamar a la pasarela. Desde que la transacción se envía, la reserva ya no caduca.
+- El token de la tarjeta se reenvía a la pasarela y no se guarda ni se registra en logs.
+- Llama a la pasarela y consulta el estado durante un tiempo acotado; si sigue pendiente, responde con `PENDING` y el frontend continúa consultando con B12.
+- Es idempotente: una transacción que ya no está en `PENDING`, o que ya tiene id externo, no se vuelve a cobrar (409).
 
-**B10 — Finalizar la transacción**
-- Si el pago queda `APPROVED`: descuenta el stock de forma atómica (en una transacción de base de datos, con bloqueo o condición `stock >= cantidad`) y la entrega pasa a `ASSIGNED`.
-- Si queda `DECLINED`, `ERROR` o `VOIDED`: guarda el estado y no toca el stock.
+**B11 — Finalizar la transacción**
+- Si el pago queda `APPROVED`: reduce el stock (`stock -= cantidad` y `reservedStock -= cantidad`), la reserva pasa a `CONSUMED` y la entrega a `ASSIGNED`.
+- Si queda `DECLINED`, `ERROR` o `VOIDED`: libera la reserva (`reservedStock -= cantidad`, reserva `RELEASED`) sin tocar el `stock`, y la entrega pasa a `CANCELLED`.
+- Todo ocurre en una transacción de base de datos.
+- Es idempotente: solo actúa sobre reservas `ACTIVE`, así que finalizar dos veces no reduce ni libera dos veces.
+- Todo ocurre en una transacción de base de datos.
 - Tests de cada camino del flujo ROP.
 
-**B11 — Consultar transacción**
-- `GET /transactions/:id` devuelve el estado y el desglose; si sigue en `PENDING`, sincroniza con la pasarela.
+**B12 — Consultar transacción**
+- `GET /transactions/:id` devuelve el estado, el desglose y la entrega.
+- Si sigue en `PENDING` y tiene id externo, sincroniza con la pasarela y finaliza con B11.
+- Si nunca se envió a la pasarela y la reserva venció, libera la reserva y marca la transacción como fallida.
+- Una tarea programada (`@nestjs/schedule`) aplica esa misma liberación a todas las reservas vencidas, para que las unidades vuelvan a estar disponibles aunque nadie consulte la transacción.
 - Sirve para que el frontend retome el flujo tras recargar.
 
-**B12 — Webhook (opcional)**
+**B13 — Webhook (opcional)**
 - `POST /webhooks/payments` valida el checksum del evento con el secreto de eventos.
-- Reutiliza el caso de uso de B10 y es idempotente.
+- Reutiliza B11 y es idempotente ante eventos repetidos.
 
-**B13 — API robusta y segura**
-- Swagger en `/docs`.
+**B14 — API robusta y segura (OWASP)**
+- Swagger en `/docs`, también disponible en el despliegue.
 - `ValidationPipe` global con `whitelist` y `forbidNonWhitelisted`, y DTOs con `class-validator`.
-- Filtro de excepciones que traduce los errores de dominio a códigos HTTP correctos (400, 404, 409, 422, 502).
-- Helmet, CORS restringido, rate limiting y logs sin datos sensibles.
+- Filtro de excepciones que traduce los errores de dominio a códigos HTTP (400, 404, 409, 422, 502) sin exponer trazas.
+- Helmet, CORS restringido al dominio del front, rate limiting, límite de tamaño del body y logs sin datos sensibles.
+- `GET /health` para el balanceador o el servicio de despliegue.
 
 ### Fase 3
 
 **F3 — Base de UI**
-- Diseño mobile-first que se ve bien desde 375 × 667 (iPhone SE) hasta escritorio.
+- Diseño mobile-first, con referencia mínima en el iPhone SE 2020 (750 × 1334 px, 375 × 667 en CSS), escalando hasta escritorio.
 - Design tokens (colores, espaciado, tipografía) en Tailwind; flexbox y grid.
 - Componentes base: Button, Input, Modal, Backdrop, Spinner y Badge.
 
 **F4 — Pantalla de producto**
-- Muestra la imagen, el nombre, la descripción, el precio formateado en COP y las unidades disponibles.
-- Botón «Pagar con tarjeta de crédito», deshabilitado si no hay stock.
+- Lista los productos del seed y muestra la imagen, el nombre, la descripción, el precio en COP y las unidades disponibles (`availableStock`).
+- Botón «Pagar con tarjeta de crédito» que abre el modal; deshabilitado si no hay unidades disponibles.
 - Estados de carga y de error.
 
 **F5 — Modal de tarjeta y entrega**
 - Número de tarjeta con validación Luhn, formato por grupos y logo de VISA o Mastercard según el número.
 - Fecha de vencimiento (no vencida), CVC, nombre del titular y cuotas.
-- Datos de entrega y del cliente: nombre, email, teléfono, dirección y ciudad.
-- Errores por campo y botón de continuar deshabilitado mientras el formulario no sea válido.
+- Datos del cliente y de la entrega: nombre, email, teléfono, dirección, ciudad y región.
+- Errores por campo; el botón de continuar está deshabilitado mientras el formulario no sea válido.
 
 **F6 — Tokenización**
-- Se obtiene el token de aceptación y se tokeniza la tarjeta directamente contra la pasarela con la llave pública.
-- Solo se guarda el token, la marca y los últimos 4 dígitos.
-- Se muestra el enlace a los términos y se pide aceptarlos.
+- Se obtienen los tokens de aceptación del comercio y se muestran los enlaces a sus términos para que el usuario los acepte.
+- La tarjeta se tokeniza directamente contra la pasarela con la llave pública.
+- El token, la marca y los últimos 4 dígitos (para mostrarlos en el resumen) solo existen en memoria; el formulario se limpia al tokenizar.
 
 **F7 — Resumen en backdrop**
 - Muestra el monto del producto, la tarifa base, la tarifa de envío y el total, siguiendo el patrón backdrop de Material.
 - Permite volver atrás para editar o pagar.
 
 **F8 — Integración del pago**
-- Crea la transacción, lanza el pago y consulta el estado.
+- Al pulsar pagar: crea o actualiza el cliente (B7), crea la transacción (B9) y lanza el pago (B10).
+- Si el estado sigue en `PENDING`, consulta B12 hasta obtener un estado final.
 - Bloquea el botón para evitar dobles envíos y muestra el estado de procesamiento.
 
 **F9 — Resultado**
-- Pantalla de aprobado o rechazado con la referencia y el monto.
+- Pantalla de aprobado o rechazado con el número de transacción, la referencia y el monto.
 - Botón para volver al producto, que recarga el stock actualizado y limpia el estado del checkout.
 
 **F10 — Resiliencia**
 - Al recargar se restaura el paso actual.
 - Si hay una transacción `PENDING`, se reanuda la consulta de estado en lugar de cobrar de nuevo.
-- Si el token de la tarjeta se perdió, el usuario vuelve a la pantalla 2 conservando los datos de entrega.
+- Como la tarjeta no se persiste, si se recarga antes de pagar el usuario vuelve a la pantalla 2 con los datos del cliente y de la entrega ya rellenados, y solo vuelve a introducir la tarjeta.
 
 **F11 — Pulido**
 - Probado en Chrome, Safari y Firefox, en móvil y en escritorio.
-- Imágenes en WebP o AVIF con `loading="lazy"`, dimensiones fijas y sin desbordes.
+- Imágenes en WebP o AVIF con `loading="lazy"`, dimensiones fijas y sin desbordes en ninguna pantalla.
 - Accesibilidad: etiquetas, foco gestionado dentro del modal y contraste suficiente.
 
 ### Fase 4
 
-**B14 / F12 — Cobertura**
+**B15 / F12 — Cobertura**
+- Los tests se escriben dentro de cada tarea; estas tareas cierran los huecos que queden.
 - Cobertura por encima del 80 % en sentencias, ramas, funciones y líneas.
 - Captura o tabla de resultados para el README.
-
-**I2 — CI**
-- Un workflow por app que ejecuta lint, tests y cobertura en cada PR hacia `develop` y `main`.
 
 ### Fase 5
 
@@ -235,8 +283,82 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 **I4 — Base de datos en AWS:** RDS PostgreSQL (free tier), con las migraciones y el seed ejecutados.
 
-**I5 — API en AWS:** ECS Fargate, App Runner o Lambda, con HTTPS y los secretos en SSM Parameter Store o Secrets Manager.
+**I5 — API en AWS:** ECS Fargate, App Runner o Lambda, con HTTPS, secretos en SSM Parameter Store o Secrets Manager y la URL pública de Swagger.
 
 **I6 — Frontend en AWS:** S3 y CloudFront con HTTPS y cabeceras de seguridad (CSP, HSTS, X-Content-Type-Options, Referrer-Policy), comprobadas con Mozilla Observatory.
 
-**I7 — README final:** arquitectura, modelo de datos, enlace a Swagger o a la colección de Postman, resultados de cobertura, URLs desplegadas, decisiones técnicas y uso de IA.
+**I7 — README final:** arquitectura, modelo de datos, URL pública de Swagger y colección de Postman en `docs/`, resultados de cobertura de ambas apps, URLs desplegadas, decisiones técnicas y uso de IA.
+
+---
+
+## Trazabilidad de requisitos
+
+### Proceso de negocio
+
+| Requisito | Tareas |
+|---|---|
+| Página de producto con descripción, precio y unidades en stock | B6, F4 |
+| Botón «Pagar con tarjeta de crédito» que abre un modal | F4, F5 |
+| Validación de la tarjeta (estructura real, datos falsos) y logos VISA/Mastercard | F5 |
+| Datos de entrega | F5, B7 |
+| Resumen con monto del producto, tarifa base y tarifa de envío, en un backdrop | B2, B9, F7 |
+| Crear la transacción en `PENDING` y obtener su número | B9, F8 |
+| Llamar a la pasarela para completar el pago | B8, B10, F6 |
+| Actualizar la transacción con el resultado | B11, B12, B13 |
+| Asignar el producto a entregar al cliente | B11 |
+| Reservar stock al crear la transacción | B9, B12 |
+| Actualizar el stock (solo con pago aprobado) | B11 |
+| Mostrar el resultado y volver al producto con el stock actualizado | F9 |
+
+### Responsabilidades
+
+| Requisito | Tareas |
+|---|---|
+| Diseño de la API y arquitectura de información (esquema de BD, carpetas) | B3, B5 |
+| Colección de Postman o URL pública de Swagger en el README | B14, I5, I7 |
+| Validaciones por endpoint pensadas para casos reales | B6, B7, B9, B10, B14 |
+| Manejo seguro de datos sensibles | F2, F6, B8, B14 |
+| API con stock, transacciones, clientes y entregas, con distintos tipos de petición (GET, POST, PATCH) | B6, B7, B9, B10, B12 |
+| Recuperar el progreso del cliente al recargar | F2, F10, B12 |
+| Flujo de 5 pantallas | F4, F5, F7, F9 |
+
+### Desarrollo
+
+| Requisito | Tareas |
+|---|---|
+| SPA en React, mobile-first, mínimo iPhone SE, responsive | F3, F11 |
+| Redux obligatorio siguiendo Flux; datos de la transacción guardados de forma segura | F2 |
+| Flexbox o grid | F3 |
+| NestJS, sin lógica de negocio en los controllers, hexagonal con Ports & Adapters | B3, B8 |
+| ROP en los casos de uso | B3, B9, B10, B11 |
+| PostgreSQL, ORM y modelo de datos en el README | B4, B5, I7 |
+| Base de datos con productos de prueba, sin endpoint para crearlos | B5, B6 |
+| Tests unitarios con Jest y más del 80 % de cobertura en front y back, con resultados en el README | B1, F1, I2, B15, F12, I7 |
+| Despliegue en la nube (AWS) | I3, I4, I5, I6 |
+| Uso exclusivo del entorno sandbox | B2, B8, F1 |
+
+### Consideraciones y entregables
+
+| Requisito | Tareas |
+|---|---|
+| Ramas y PRs por feature, commits frecuentes | Convenciones de este documento |
+| Repo público sin el nombre de la pasarela; secretos fuera del repo | I1, B2, F1, definición de hecho |
+| Uso de IA documentado | I7 |
+| Enlace al repo con README y enlace a la app desplegada | I7 |
+
+### Rúbrica
+
+| Criterio | Puntos | Tareas |
+|---|---|---|
+| README completo | 5 | I7 |
+| Imágenes rápidas, sin desbordes de UI | 5 | B5, F11 |
+| Flujo de checkout completo | 20 | F4–F10, B9–B12 |
+| API funcionando correctamente | 20 | B6–B14 |
+| Cobertura por encima del 80 % en front y back | 30 | B1, F1, I2, B15, F12 |
+| App y API desplegadas | 20 | I3–I6 |
+| Extra: OWASP, HTTPS y cabeceras de seguridad | +5 | B14, I5, I6 |
+| Extra: responsive y multinavegador | +5 | F3, F11 |
+| Extra: CSS | +10 | F3, F11 |
+| Extra: código limpio | +10 | Definición de hecho, I2 |
+| Extra: hexagonal con Ports & Adapters | +10 | B3, B8 |
+| Extra: ROP | +10 | B3, B9–B11 |
