@@ -30,7 +30,7 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | 🟦 En progreso |
+| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | 🟨 En revisión |
 | I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ⬜ Pendiente |
 | B1 | Cambiar Vitest por Jest con un umbral de cobertura del 80 % | — | ⬜ Pendiente |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ⬜ Pendiente |
