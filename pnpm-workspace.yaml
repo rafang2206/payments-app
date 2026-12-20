@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+
+# Packages allowed to run install scripts (native binaries for the frontend build).
+onlyBuiltDependencies:
+  - esbuild
+  - lightningcss
