@@ -41,6 +41,7 @@ El cliente ve el producto y su stock, introduce los datos de la tarjeta y de ent
 
 - Node.js **22.12** o superior.
 - pnpm **10** (`corepack enable` activa la versión fijada en `package.json`).
+- Docker, para la base de datos local.
 
 ## Puesta en marcha
 
@@ -49,6 +50,18 @@ pnpm install
 ```
 
 Instala las dependencias de las dos apps desde la raíz.
+
+```bash
+docker compose up -d
+```
+
+Levanta PostgreSQL 17 en `localhost:5432` con dos bases de datos: `payments` para desarrollo y `payments_test` para los tests e2e. Solo escucha en `127.0.0.1`.
+
+```bash
+pnpm --filter backend migration:run
+```
+
+Aplica las migraciones a la base de datos de desarrollo. Necesita el `.env` del backend (ver [`apps/backend/README.md`](apps/backend/README.md)).
 
 ```bash
 pnpm dev:backend
@@ -72,7 +85,7 @@ Arranca el frontend en `http://localhost:5173`.
 | `pnpm lint` | Lint de ambas apps |
 | `pnpm test` | Tests unitarios de las apps que los tienen |
 | `pnpm test:cov` | Tests con informe de cobertura y umbral del 80 % |
-| `pnpm test:e2e` | Tests end-to-end del backend |
+| `pnpm test:e2e` | Tests end-to-end del backend (necesitan `docker compose up -d`) |
 
 Cada app tiene además sus propios scripts; se ejecutan con `pnpm --filter backend <script>` o `pnpm --filter frontend <script>`.
 

@@ -27,6 +27,18 @@ Copia la plantilla y rellena los valores. La app valida las variables al arranca
 | `RESERVATION_TTL_MINUTES` | No (`15`) | Minutos que dura una reserva de stock sin pago enviado |
 | `CORS_ORIGINS` | No (`http://localhost:5173`) | Orígenes permitidos, separados por comas |
 
+## Base de datos
+
+PostgreSQL con TypeORM. Desde la raíz del repositorio, `docker compose up -d` levanta la base de datos local (`payments`) y la de los tests e2e (`payments_test`).
+
+El esquema solo cambia mediante migraciones versionadas, en `src/shared/infrastructure/database/migrations/`. La app nunca sincroniza el esquema ni aplica migraciones al arrancar: se aplican con `pnpm migration:run`, y los tests e2e las aplican solos a `payments_test` antes de empezar.
+
+```bash
+pnpm migration:generate src/shared/infrastructure/database/migrations/CreateProducts
+```
+
+Genera una migración con las diferencias entre las entidades y el esquema actual de la base de datos de desarrollo. Revísala antes de aplicarla.
+
 ## Scripts
 
 Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
@@ -38,8 +50,15 @@ Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
 | `pnpm start:prod` | Ejecuta la versión compilada |
 | `pnpm test` | Tests unitarios (Jest) |
 | `pnpm test:cov` | Tests con cobertura; falla por debajo del 80 % |
-| `pnpm test:e2e` | Tests end-to-end |
+| `pnpm test:e2e` | Tests end-to-end contra `payments_test`; aplican antes las migraciones |
 | `pnpm lint` | Lint con oxlint |
 | `pnpm format` | Formato con Prettier |
+| `pnpm format:check` | Comprueba el formato sin cambiar archivos |
+| `pnpm migration:generate <ruta>` | Genera una migración a partir de los cambios en las entidades |
+| `pnpm migration:create <ruta>` | Crea una migración vacía para escribirla a mano |
+| `pnpm migration:run` | Aplica las migraciones pendientes |
+| `pnpm migration:revert` | Revierte la última migración |
+| `pnpm migration:show` | Lista las migraciones y si están aplicadas |
+| `pnpm migration:run:prod` | Aplica las migraciones desde `dist/`, sin ts-node (despliegue) |
 
 Las convenciones de código y de arquitectura están en [`AGENTS.md`](AGENTS.md).

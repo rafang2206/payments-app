@@ -42,8 +42,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | 🟦 En progreso |
-| B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ⬜ Pendiente |
+| B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | ✅ Hecho |
+| B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | 🟦 En progreso |
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ⬜ Pendiente |
 | B6 | Endpoints de productos y stock | B5 | ⬜ Pendiente |
 | B7 | Endpoints de clientes y entregas | B5 | ⬜ Pendiente |
@@ -178,8 +178,10 @@ Criterios de aceptación:
 - El lint impide que `domain/` y `application/` importen Nest, el ORM, librerías HTTP o `infrastructure/`.
 
 **B4 — Base de datos**
-- `docker-compose.yml` con PostgreSQL local.
-- ORM elegido (TypeORM o Prisma) con migraciones versionadas.
+- `docker-compose.yml` en la raíz con PostgreSQL 17, escuchando solo en `127.0.0.1`, con las bases de datos `payments` (desarrollo) y `payments_test` (e2e).
+- TypeORM 1.x con `@nestjs/typeorm`: `synchronize` desactivado, sin registro de consultas y migraciones versionadas en `src/shared/infrastructure/database/migrations/`.
+- Scripts `migration:generate`, `migration:create`, `migration:run`, `migration:revert`, `migration:show` y `migration:run:prod` (desde `dist/`, para el despliegue).
+- Los e2e aplican las migraciones a `payments_test` antes de empezar y comprueban la conexión y que no quedan migraciones pendientes. El CI levanta su propio PostgreSQL.
 
 **B5 — Modelo de datos y seed**
 - `Product` (id, nombre, descripción, precio en centavos, `stock`, `reservedStock`, imagen), con la restricción `0 <= reservedStock <= stock`.

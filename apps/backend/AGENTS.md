@@ -9,7 +9,7 @@ La versión de NestJS de esta app (12) probablemente es más nueva que la que co
 Antes de añadir una librería o escribir algo propio, revisa si Nest tiene un paquete oficial. Los que aplican a este proyecto:
 
 - Configuración: [`@nestjs/config`](https://docs.nestjs.com/application/configuration.md).
-- Base de datos: [`@nestjs/typeorm`](https://docs.nestjs.com/data/typeorm.md) o [`@nestjs/drizzle`](https://docs.nestjs.com/data/drizzle.md) (se decide en B4).
+- Base de datos: [`@nestjs/typeorm`](https://docs.nestjs.com/data/typeorm.md) con TypeORM 1.x y PostgreSQL. Consulta también la documentación de TypeORM 1.x (https://typeorm.io), que cambia respecto a la 0.3.
 - OpenAPI: [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction.md).
 - Rate limiting: [`@nestjs/throttler`](https://docs.nestjs.com/security/rate-limiting.md). Health checks: [`@nestjs/terminus`](https://docs.nestjs.com/reliability/terminus.md).
 - Tareas programadas: [`@nestjs/schedule`](https://docs.nestjs.com/application/task-scheduling.md). Reintentos y timeouts: [`@nestjs/resilience`](https://docs.nestjs.com/reliability/resilience.md).
@@ -75,6 +75,16 @@ src/
 - El código inyecta `AppConfig` (acceso tipado y agrupado); nunca lee `process.env` ni usa `ConfigService` directamente.
 - Las opciones de otros módulos que dependan de la configuración usan `forRootAsync` con `AppConfig` inyectado.
 - Los tests usan solo valores falsos (`test/fixtures/env.ts`); los e2e los cargan con `test/setup-env.ts`.
+
+## Persistencia (TypeORM)
+
+- La conexión vive en `src/shared/infrastructure/database/`: `typeorm-options.ts` con las opciones comunes, `database.module.ts` para la app y `data-source.ts` para el CLI de TypeORM.
+- Las entidades del ORM se llaman `*.orm-entity.ts` y viven en `modules/<contexto>/infrastructure/persistence/`. Cada módulo las registra con `TypeOrmModule.forFeature`; el CLI las encuentra por ese patrón de nombre.
+- Las entidades del ORM no son las de dominio: un mapper convierte entre ambas, y los repositorios implementan los puertos del dominio devolviendo `Result`.
+- **El esquema solo cambia con migraciones** en `src/shared/infrastructure/database/migrations/`. `synchronize` está desactivado y la app no aplica migraciones al arrancar. Genera la migración con `pnpm migration:generate <ruta>/<Nombre>`, revísala y aplícala con `pnpm migration:run`. Nunca edites una migración ya fusionada en `develop`: crea otra.
+- Cada migración debe tener un `down` que la revierta.
+- No se registran las consultas SQL en los logs, porque pueden contener datos personales.
+- Los e2e usan la base de datos `payments_test` de `docker-compose.yml`; `test/global-setup.ts` le aplica las migraciones antes de empezar. En CI, el workflow del backend levanta un PostgreSQL propio.
 
 ## Datos y seguridad
 

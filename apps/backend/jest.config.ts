@@ -32,8 +32,10 @@ const config: Config = {
   moduleNameMapper: pathsToModuleNameMapper(paths, { prefix: '<rootDir>/' }),
   collectCoverageFrom: [
     'src/**/*.ts',
-    // Bootstrap, module wiring, migrations and seeds have no logic to unit test.
+    // Bootstrap, the TypeORM CLI entry point, module wiring, migrations and
+    // seeds have no logic to unit test.
     '!src/main.ts',
+    '!src/shared/infrastructure/database/data-source.ts',
     '!src/**/*.module.ts',
     '!src/**/migrations/**',
     '!src/**/seeds/**',

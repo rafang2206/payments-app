@@ -5,7 +5,7 @@
 export const validEnv = {
   NODE_ENV: 'test',
   PORT: '3000',
-  DATABASE_URL: 'postgresql://user:pass@localhost:5432/payments_test',
+  DATABASE_URL: 'postgresql://payments:payments@localhost:5432/payments_test',
   PAYMENT_API_URL: 'https://payments.example.test/v1',
   PAYMENT_PUBLIC_KEY: 'pub_test_fakePublicKey',
   PAYMENT_PRIVATE_KEY: 'prv_test_fakePrivateKey',
