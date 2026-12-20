@@ -30,7 +30,7 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | ⬜ Pendiente |
+| I8 | Instrucciones para agentes de IA: `CLAUDE.md` y `AGENTS.md` en raíz, backend y frontend, y skills sin duplicar | — | 🟨 En revisión |
 | I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ⬜ Pendiente |
 | B1 | Cambiar Vitest por Jest con un umbral de cobertura del 80 % | — | ⬜ Pendiente |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ⬜ Pendiente |
@@ -132,6 +132,7 @@ Criterios de aceptación:
 
 **B1 — Jest en el backend**
 - Se quitan Vitest y su configuración; se instalan `jest`, `ts-jest` y `@types/jest`.
+- Riesgo: el proyecto y los paquetes de Nest 12 son solo ESM, y Jest trata ESM como experimental. Hay que probar primero `ts-jest` en modo ESM (`node --experimental-vm-modules`) y, si no funciona de forma estable, valorar alternativas antes de escribir tests.
 - `pnpm test`, `pnpm test:cov` y `pnpm test:e2e` funcionan.
 - `coverageThreshold` global del 80 % en sentencias, ramas, funciones y líneas, excluyendo `main.ts`, módulos, migraciones y seeds.
 
