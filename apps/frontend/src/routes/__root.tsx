@@ -1,9 +1,14 @@
+import { Suspense, lazy } from 'react'
 import { Outlet, createRootRoute } from '@tanstack/react-router'
 
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
-import { TanStackDevtools } from '@tanstack/react-devtools'
-
 import '../styles.css'
+
+// Devtools are only fetched in development: they never reach tests or the
+// production bundle.
+const Devtools =
+  import.meta.env.MODE === 'development'
+    ? lazy(() => import('../shared/devtools/Devtools'))
+    : null
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -13,17 +18,11 @@ function RootComponent() {
   return (
     <>
       <Outlet />
-      <TanStackDevtools
-        config={{
-          position: 'bottom-right',
-        }}
-        plugins={[
-          {
-            name: 'TanStack Router',
-            render: <TanStackRouterDevtoolsPanel />,
-          },
-        ]}
-      />
+      {Devtools && (
+        <Suspense fallback={null}>
+          <Devtools />
+        </Suspense>
+      )}
     </>
   )
 }

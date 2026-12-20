@@ -15,6 +15,13 @@ export default [
     },
   },
   {
-    ignores: ['eslint.config.js', 'prettier.config.js'],
+    // Plain JS config and test stubs sit outside the TypeScript project.
+    ignores: [
+      'eslint.config.js',
+      'prettier.config.js',
+      'jest.config.js',
+      'test/*.js',
+      'coverage/**',
+    ],
   },
 ]

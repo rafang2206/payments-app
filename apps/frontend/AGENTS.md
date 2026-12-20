@@ -46,12 +46,21 @@ src/
 
 ## Configuración
 
-Variables en `.env` (con `.env.example` sin valores): `VITE_API_URL`, `VITE_PAYMENT_API_URL` y `VITE_PAYMENT_PUBLIC_KEY`. Se leen solo a través de `src/shared/config`. La llave pública es la única llave de la pasarela que puede llegar al frontend.
+Variables en `.env` (con `.env.example` sin valores): `VITE_API_URL`, `VITE_PAYMENT_API_URL` y `VITE_PAYMENT_PUBLIC_KEY`.
+
+- Se leen solo con `import { env } from '#/shared/config'`; nunca con `import.meta.env` directamente.
+- `src/shared/config` las valida al arrancar (`main.tsx` lo importa primero) y detiene la app si falta alguna o es inválida.
+- Toda variable nueva se añade a `src/shared/config/env.ts`, `src/vite-env.d.ts`, `.env.example` y `test/fixtures/env.ts`.
+- Todo `VITE_*` acaba en el bundle público: la llave pública es la única llave de la pasarela que puede llegar al frontend, y nunca un secreto.
 
 ## Tests
 
-- **Jest** con `jsdom` y **React Testing Library** (se configura en F1). Los mocks son `jest.fn()`.
+- **Jest** con `jsdom` y **React Testing Library**. Los mocks son `jest.fn()`.
+- Jest transforma el código con Babel 7, configurado dentro de `jest.config.js`; no añadas un `babel.config` al proyecto. Babel no comprueba tipos: ejecuta también `pnpm typecheck`.
+- En los tests, `import.meta.env` se reescribe a `process.env`, y `jest.setup.ts` carga los valores falsos de `test/fixtures/env.ts`.
+- Los paquetes solo ESM no se pueden importar en Jest: carga ese tipo de dependencias de forma diferida o simúlalas (por ejemplo, las devtools solo se cargan en desarrollo).
 - Los tests van junto al código como `*.test.ts(x)`.
+- Comandos: `pnpm test`, `pnpm test:cov` y `pnpm typecheck`.
 - Prueba el comportamiento visible (lo que el usuario ve y hace), no los detalles de implementación; reducers, selectores y utilidades se prueban como funciones puras.
 - Cobertura mínima del 80 % en todas las métricas.
 
