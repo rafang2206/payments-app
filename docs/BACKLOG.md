@@ -34,8 +34,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | I1 | Limpiar el repo, completar el README raíz y añadir el workspace de pnpm | I8 | ✅ Hecho |
 | B1 | Regenerar el backend en CommonJS con Jest y umbral de cobertura del 80 % | — | ✅ Hecho |
 | B2 | Configuración de entorno validada y `.env.example` | B1 | ✅ Hecho |
-| F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | 🟦 En progreso |
-| F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | ⬜ Pendiente |
+| F1 | Jest y React Testing Library con umbral del 80 %, y variables de entorno del front | — | ✅ Hecho |
+| F2 | Store de Redux Toolkit con persistencia segura en localStorage | F1 | 🟦 En progreso |
 | I2 | CI con GitHub Actions: lint, tests, cobertura y auditoría de dependencias | B1, F1 | ⬜ Pendiente |
 
 ### Fase 1 — Núcleo del backend
@@ -154,8 +154,10 @@ Criterios de aceptación:
 
 **F2 — Store de Redux**
 - Redux Toolkit siguiendo Flux: acciones, reducers y selectores, y *thunks* para los efectos.
-- *Slices* `product`, `checkout` (paso actual, cliente, entrega), `card` (solo en memoria) y `transaction` (id, referencia, estado, desglose).
+- *Slices* `products`, `checkout` (paso actual, producto, cantidad, cliente, entrega), `card` (solo en memoria: token, marca, últimos 4 dígitos y cuotas) y `transaction` (id, referencia, estado, desglose).
+- La acción `checkoutReset` termina el flujo y limpia también la tarjeta y la transacción.
 - Persistencia en localStorage con lista blanca y versión de esquema: el slice `card` queda excluido, así que ningún dato de tarjeta ni el token llegan a localStorage.
+- Al cargar se valida la estructura de lo guardado; si es de otra versión, está corrupto o fue manipulado, se descarta y la app empieza de cero. Los fallos del almacenamiento (bloqueado, sin cuota) no rompen la app.
 - Tests de los reducers, los selectores y la persistencia.
 
 **I2 — CI**
