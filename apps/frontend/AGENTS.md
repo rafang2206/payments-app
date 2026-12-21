@@ -32,6 +32,7 @@ src/
 
 - La UI despacha acciones; los efectos (llamadas a la API y a la pasarela) viven en _thunks_; los componentes leen con selectores.
 - Los componentes no llaman a `fetch` directamente.
+- Las llamadas al backend pasan por `apiRequest` de `#/shared/lib/http`, que une la ruta a `VITE_API_URL` (conservando su ruta, por ejemplo `/api`) y convierte todo fallo en un `ApiError` con el `code` estable de la API, o con `NETWORK_ERROR`, `HTTP_ERROR` o `INVALID_RESPONSE`. Cada feature tiene su `*Api.ts`, que comprueba la forma de la respuesta y se queda solo con los campos que usa la UI, y sus thunks en `*Thunks.ts`, que despachan las acciones del slice y guardan mensajes ya pensados para el usuario.
 - El store se crea en `src/app/store.ts` (`makeStore` para tests, `setupStore` para la app). En los componentes usa `useAppDispatch` y `useAppSelector` de `src/app/hooks.ts`.
 - Cada slice exporta sus acciones con nombres en pasado que describen lo ocurrido (`checkoutStarted`, `cardTokenized`) y sus selectores mediante `selectors` del slice.
 - Se persiste en localStorage solo una lista blanca (`checkout`, `transaction`), en `src/app/persistence.ts`, con versión de esquema (`STORAGE_VERSION`) y validación de la estructura al cargar. Si cambias la forma de un slice persistido, sube la versión y actualiza la validación.
@@ -42,7 +43,7 @@ src/
 ## UI y UX
 
 - **Mobile-first.** Referencia mínima: iPhone SE 2020 (375 × 667 en CSS). Nada puede desbordar la pantalla en ningún tamaño.
-- Los montos que se muestran vienen siempre del backend, en centavos; se formatean como COP en la UI.
+- Los montos que se muestran vienen siempre del backend, en centavos; se formatean con `formatCop` de `#/shared/lib/money` (`$ 250.000`, con decimales solo si hay centavos).
 - Imágenes con dimensiones fijas, `loading="lazy"` y formatos modernos (WebP o AVIF). Las de los productos están en `public/products/` (WebP de 800 × 800); la API devuelve su ruta (`/products/<nombre>.webp`).
 - Accesibilidad: cada campo con su etiqueta, foco atrapado dentro del modal, contraste suficiente y estados de carga anunciados.
 - Las devtools de TanStack solo se cargan en desarrollo.
@@ -75,6 +76,7 @@ Variables en `.env` (con `.env.example` sin valores): `VITE_API_URL`, `VITE_PAYM
 - En los tests, `import.meta.env` se reescribe a `process.env`, y `jest.setup.ts` carga los valores falsos de `test/fixtures/env.ts`.
 - Los paquetes solo ESM no se pueden importar en Jest: carga ese tipo de dependencias de forma diferida o simúlalas (por ejemplo, las devtools solo se cargan en desarrollo).
 - Los tests van junto al código como `*.test.ts(x)`.
+- `test/fixtures/render.tsx` (`renderWithStore`) renderiza con un store real, precargado si hace falta; `test/fixtures/fetch.ts` (`mockFetch`) sustituye el `fetch` global, que jsdom no tiene, con respuestas en orden; `test/fixtures/state.ts` tiene los _builders_ de datos.
 - Comandos: `pnpm test`, `pnpm test:cov` y `pnpm typecheck`.
 - Prueba el comportamiento visible (lo que el usuario ve y hace), no los detalles de implementación; reducers, selectores y utilidades se prueban como funciones puras.
 - Cobertura mínima del 80 % en todas las métricas.
