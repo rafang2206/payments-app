@@ -1,0 +1,37 @@
+import { ExternalServiceError } from '../../../shared/domain/domain-error';
+
+export function paymentGatewayTimeout(): ExternalServiceError {
+  return new ExternalServiceError(
+    'PAYMENT_GATEWAY_TIMEOUT',
+    'The payment gateway did not answer in time',
+  );
+}
+
+export function paymentGatewayUnavailable(): ExternalServiceError {
+  return new ExternalServiceError(
+    'PAYMENT_GATEWAY_UNAVAILABLE',
+    'The payment gateway could not be reached or failed',
+  );
+}
+
+/** The gateway refused the request (4xx). `type` is the gateway's error type. */
+export function paymentGatewayRejected(type: string): ExternalServiceError {
+  return new ExternalServiceError(
+    'PAYMENT_GATEWAY_REJECTED',
+    `The payment gateway rejected the request: ${type}`,
+  );
+}
+
+export function paymentGatewayNotFound(): ExternalServiceError {
+  return new ExternalServiceError(
+    'PAYMENT_GATEWAY_NOT_FOUND',
+    'The payment gateway does not know the requested resource',
+  );
+}
+
+export function paymentGatewayInvalidResponse(): ExternalServiceError {
+  return new ExternalServiceError(
+    'PAYMENT_GATEWAY_INVALID_RESPONSE',
+    'The payment gateway answered with an unexpected body',
+  );
+}

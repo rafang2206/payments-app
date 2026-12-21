@@ -46,8 +46,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ✅ Hecho |
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ✅ Hecho |
 | B6 | Endpoints de productos y stock | B5 | ✅ Hecho |
-| B7 | Endpoints de clientes y entregas | B5 | 🟦 En progreso |
-| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ⬜ Pendiente |
+| B7 | Endpoints de clientes y entregas | B5 | ✅ Hecho |
+| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | 🟦 En progreso |
 
 ### Fase 2 — Flujo de pago en el backend
 
@@ -232,6 +232,14 @@ Implementación:
 - Todas las llamadas devuelven `Result`; los errores de red, los tiempos de espera y los errores de la pasarela se convierten en errores de dominio.
 - La llave privada y los secretos nunca aparecen en logs ni en respuestas.
 - Tests con el cliente HTTP simulado.
+
+Implementación:
+- Módulo `payment-gateway` con el puerto `PaymentGatewayPort` (`getAcceptanceTokens`, `createCardPayment`, `findTransaction`) y el adaptador `HttpPaymentGateway` sobre `GatewayHttpClient`, que usa el `fetch` nativo de Node, sin dependencias nuevas.
+- Tokens de aceptación con `GET /merchants/info` y la llave pública en la cabecera `x-merchant-public-key`. La variante `/merchants/:llave_publica` dejó de estar disponible el 31 de octubre de 2026.
+- `POST /transactions` y `GET /transactions/:id` con la llave privada (`Authorization: Bearer`). La firma es el SHA-256 en hexadecimal de referencia + monto en centavos + moneda + secreto de integridad. Los datos del cliente y la dirección de envío son opcionales en el puerto.
+- Cada llamada tiene un timeout (`PAYMENT_TIMEOUT_MS`, 10 s por defecto). Las respuestas se validan con Zod, y un estado desconocido se trata como respuesta inválida. Los fallos se traducen a `ExternalServiceError` con códigos `PAYMENT_GATEWAY_*`.
+- Sin reintentos automáticos: crear una transacción no es idempotente, y B10 decide cuándo volver a consultar.
+- Los logs nunca incluyen cabeceras, cuerpos, llaves, tokens de tarjeta ni datos personales; un test lo comprueba.
 
 ### Fase 2
 

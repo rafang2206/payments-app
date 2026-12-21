@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CustomersModule } from './modules/customers/customers.module';
 import { DeliveriesModule } from './modules/deliveries/deliveries.module';
+import { PaymentGatewayModule } from './modules/payment-gateway/payment-gateway.module';
 import { ProductsModule } from './modules/products/products.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { AppConfigModule } from './shared/infrastructure/config/config.module';
@@ -20,6 +21,7 @@ import { RuntimeModule } from './shared/infrastructure/runtime/runtime.module';
     CustomersModule,
     TransactionsModule,
     DeliveriesModule,
+    PaymentGatewayModule,
   ],
   controllers: [AppController],
   providers: [

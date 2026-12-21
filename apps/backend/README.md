@@ -22,6 +22,7 @@ Copia la plantilla y rellena los valores. La app valida las variables al arranca
 | `PAYMENT_PRIVATE_KEY` | Sí | Llave privada sandbox (`prv_...`) |
 | `PAYMENT_INTEGRITY_SECRET` | Sí | Secreto para la firma de integridad de las transacciones |
 | `PAYMENT_EVENTS_SECRET` | Sí | Secreto para validar los eventos (webhooks) |
+| `PAYMENT_TIMEOUT_MS` | No (`10000`) | Espera máxima de cada llamada a la pasarela, en milisegundos (1000-60000) |
 | `BASE_FEE_IN_CENTS` | Sí | Tarifa base, en centavos de COP |
 | `DELIVERY_FEE_IN_CENTS` | Sí | Tarifa de envío, en centavos de COP |
 | `RESERVATION_TTL_MINUTES` | No (`15`) | Minutos que dura una reserva de stock sin pago enviado |

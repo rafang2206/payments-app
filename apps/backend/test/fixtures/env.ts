@@ -11,6 +11,7 @@ export const validEnv = {
   PAYMENT_PRIVATE_KEY: 'prv_test_fakePrivateKey',
   PAYMENT_INTEGRITY_SECRET: 'test_integrity_fakeSecret',
   PAYMENT_EVENTS_SECRET: 'test_events_fakeSecret',
+  PAYMENT_TIMEOUT_MS: '10000',
   BASE_FEE_IN_CENTS: '300000',
   DELIVERY_FEE_IN_CENTS: '1000000',
   RESERVATION_TTL_MINUTES: '15',

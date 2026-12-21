@@ -47,6 +47,12 @@ export const envSchema = z.object({
   PAYMENT_PRIVATE_KEY: sandboxKey('prv_'),
   PAYMENT_INTEGRITY_SECRET: sandboxSecret,
   PAYMENT_EVENTS_SECRET: sandboxSecret,
+  PAYMENT_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(60000)
+    .default(10000),
 
   BASE_FEE_IN_CENTS: amountInCents,
   DELIVERY_FEE_IN_CENTS: amountInCents,
