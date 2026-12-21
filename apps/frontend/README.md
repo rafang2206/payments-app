@@ -2,8 +2,6 @@
 
 SPA del checkout en React 19 con Vite, TanStack Router, Redux Toolkit y Tailwind CSS, diseñada primero para móvil.
 
-> Las pantallas y el store de Redux se añadirán con las tareas F2 a F12 del [backlog](../../docs/BACKLOG.md).
-
 ## Configuración
 
 ```bash
