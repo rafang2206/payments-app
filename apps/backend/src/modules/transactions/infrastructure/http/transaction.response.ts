@@ -12,11 +12,13 @@ export class TransactionAmountsResponse {
   totalInCents: number;
 }
 
-/** A newly opened purchase, as `POST /transactions` returns it. */
-export class CreatedTransactionResponse {
+/** A purchase with its amounts, reservation and delivery. */
+export class TransactionResponse {
   id: string;
   reference: string;
   status: TransactionStatus;
+  /** The gateway's explanation of a final status, e.g. why it was declined. */
+  statusMessage: string | null;
   productId: string;
   customerId: string;
   quantity: number;
@@ -26,16 +28,18 @@ export class CreatedTransactionResponse {
   reservationExpiresAt: string;
   delivery: DeliveryResponse;
   createdAt: string;
+  updatedAt: string;
 
   static from({
     transaction,
     reservation,
     delivery,
-  }: PendingPurchase): CreatedTransactionResponse {
-    return Object.assign(new CreatedTransactionResponse(), {
+  }: PendingPurchase): TransactionResponse {
+    return Object.assign(new TransactionResponse(), {
       id: transaction.id,
       reference: transaction.reference,
       status: transaction.status,
+      statusMessage: transaction.statusMessage,
       productId: transaction.productId,
       customerId: transaction.customerId,
       quantity: transaction.quantity,
@@ -49,6 +53,7 @@ export class CreatedTransactionResponse {
       reservationExpiresAt: reservation.expiresAt.toISOString(),
       delivery: DeliveryResponse.from(delivery),
       createdAt: transaction.createdAt.toISOString(),
+      updatedAt: transaction.updatedAt.toISOString(),
     });
   }
 }

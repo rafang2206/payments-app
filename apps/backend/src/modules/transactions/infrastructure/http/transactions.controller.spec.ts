@@ -5,11 +5,15 @@ import {
   stockReservationProps,
   transactionProps,
 } from '../../../../../test/fixtures/entities';
-import { ConflictError } from '../../../../shared/domain/domain-error';
+import {
+  ConflictError,
+  NotFoundError,
+} from '../../../../shared/domain/domain-error';
 import { fail, ok } from '../../../../shared/domain/result';
 import { Delivery } from '../../../deliveries/domain/delivery';
 import { StockReservation } from '../../../products/domain/stock-reservation';
 import { CreateTransactionUseCase } from '../../application/create-transaction.use-case';
+import { GetTransactionUseCase } from '../../application/get-transaction.use-case';
 import { PayTransactionUseCase } from '../../application/pay-transaction.use-case';
 import { Transaction } from '../../domain/transaction';
 import { TransactionsController } from './transactions.controller';
@@ -34,11 +38,13 @@ const body = {
 const setup = () => {
   const createTransaction = { execute: jest.fn() };
   const payTransaction = { execute: jest.fn() };
+  const getTransaction = { execute: jest.fn() };
   const controller = new TransactionsController(
     createTransaction as unknown as CreateTransactionUseCase,
     payTransaction as unknown as PayTransactionUseCase,
+    getTransaction as unknown as GetTransactionUseCase,
   );
-  return { controller, createTransaction, payTransaction };
+  return { controller, createTransaction, payTransaction, getTransaction };
 };
 
 describe('TransactionsController', () => {
@@ -140,6 +146,44 @@ describe('TransactionsController', () => {
       await expect(
         controller.pay(IDS.transaction, payment),
       ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+    });
+  });
+
+  describe('findOne', () => {
+    it('returns the purchase with its status and message', async () => {
+      const { controller, getTransaction } = setup();
+      getTransaction.execute.mockResolvedValue(
+        ok({
+          ...purchase,
+          transaction: Transaction.restore(
+            transactionProps({
+              status: 'DECLINED',
+              statusMessage: 'Fondos insuficientes',
+            }),
+          ),
+        }),
+      );
+
+      await expect(controller.findOne(IDS.transaction)).resolves.toMatchObject({
+        id: IDS.transaction,
+        status: 'DECLINED',
+        statusMessage: 'Fondos insuficientes',
+        amounts: { totalInCents: 27_280_000 },
+        delivery: { id: IDS.delivery },
+        updatedAt: '2026-01-15T10:05:00.000Z',
+      });
+      expect(getTransaction.execute).toHaveBeenCalledWith(IDS.transaction);
+    });
+
+    it('answers 404 for a missing transaction', async () => {
+      const { controller, getTransaction } = setup();
+      getTransaction.execute.mockResolvedValue(
+        fail(new NotFoundError('TRANSACTION_NOT_FOUND', 'Missing')),
+      );
+
+      await expect(controller.findOne(IDS.transaction)).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+      });
     });
   });
 });

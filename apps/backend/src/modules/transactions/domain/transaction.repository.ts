@@ -56,7 +56,27 @@ export interface TransactionRepository {
     id: string,
     settlement: Settlement,
     statusMessage: string | null,
+    options?: FinalizeOptions,
   ): Promise<Result<FinalizeOutcome, UnexpectedError>>;
+
+  /**
+   * Ids of `PENDING` transactions never sent to the gateway whose `ACTIVE`
+   * reservation expired at `now`, oldest first.
+   */
+  findExpiredUnsent(
+    now: Date,
+    limit: number,
+  ): Promise<Result<string[], UnexpectedError>>;
 }
 
-export type FinalizeOutcome = 'finalized' | 'already-final' | 'not-found';
+export interface FinalizeOptions {
+  /**
+   * Finalize only if the payment was never requested: used to expire a
+   * reservation, which must never touch a payment that may exist.
+   */
+  onlyIfUnsent?: boolean;
+}
+
+/** `skipped`: `onlyIfUnsent` was set and the payment had been requested. */
+export type FinalizeOutcome =
+  'finalized' | 'already-final' | 'skipped' | 'not-found';

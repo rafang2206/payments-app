@@ -14,6 +14,7 @@ import { PendingPurchase } from '../../domain/checkout';
 import { TransactionStatus } from '../../domain/transaction';
 import { Settlement } from '../../domain/settlement';
 import {
+  FinalizeOptions,
   FinalizeOutcome,
   TransactionRepository,
 } from '../../domain/transaction.repository';
@@ -167,6 +168,7 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
     id: string,
     settlement: Settlement,
     statusMessage: string | null,
+    options: FinalizeOptions = {},
   ): Promise<Result<FinalizeOutcome, UnexpectedError>> {
     return fromPromise(
       this.dataSource.transaction(async (manager) => {
@@ -181,6 +183,12 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
         }
         if (row.status !== TransactionStatus.Pending) {
           return 'already-final';
+        }
+        if (
+          options.onlyIfUnsent &&
+          (row.paymentRequestedAt !== null || row.externalId !== null)
+        ) {
+          return 'skipped';
         }
 
         await manager.update(
@@ -235,5 +243,28 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
         quantity: transaction.quantity,
       })
       .execute();
+  }
+
+  async findExpiredUnsent(
+    now: Date,
+    limit: number,
+  ): Promise<Result<string[], UnexpectedError>> {
+    const found = await fromPromise(
+      this.dataSource.query<{ id: string }[]>(
+        `SELECT t.id
+           FROM transactions t
+           JOIN stock_reservations r ON r.transaction_id = t.id
+          WHERE t.status = $1
+            AND t.payment_requested_at IS NULL
+            AND t.external_id IS NULL
+            AND r.status = $2
+            AND r.expires_at <= $3
+          ORDER BY r.expires_at
+          LIMIT $4`,
+        [TransactionStatus.Pending, StockReservationStatus.Active, now, limit],
+      ),
+      storageFailure,
+    );
+    return found.map((rows) => rows.map(({ id }) => id));
   }
 }
