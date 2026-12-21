@@ -1,10 +1,16 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '#/app/hooks'
-import { checkoutStarted } from '#/features/checkout/checkoutSlice'
+import { CheckoutDetailsModal } from '#/features/checkout/CheckoutDetailsModal'
+import {
+  checkoutCancelled,
+  checkoutStarted,
+  selectCheckout,
+} from '#/features/checkout/checkoutSlice'
 import { Button, Spinner } from '#/shared/ui'
 import { ProductCard } from './ProductCard'
 import { loadProducts } from './productsThunks'
 import {
+  selectProductById,
   selectProducts,
   selectProductsError,
   selectProductsStatus,
@@ -20,10 +26,22 @@ export function ProductsScreen() {
   const status = useAppSelector(selectProductsStatus)
   const error = useAppSelector(selectProductsError)
 
+  const checkout = useAppSelector(selectCheckout)
+  const selected = useAppSelector((state) =>
+    selectProductById(state, checkout.productId),
+  )
+
   // Always fresh on arrival: the stock may have changed since the last visit.
   useEffect(() => {
     void dispatch(loadProducts())
   }, [dispatch])
+
+  // A checkout restored after a refresh whose product is gone is closed.
+  const orphaned =
+    checkout.step === 'details' && status === 'succeeded' && !selected
+  useEffect(() => {
+    if (orphaned) dispatch(checkoutCancelled())
+  }, [orphaned, dispatch])
 
   const pay = (product: Product) =>
     dispatch(checkoutStarted({ productId: product.id, quantity: 1 }))
@@ -84,6 +102,10 @@ export function ProductsScreen() {
             </li>
           ))}
         </ul>
+      )}
+
+      {checkout.step === 'details' && selected && (
+        <CheckoutDetailsModal product={selected} />
       )}
     </section>
   )

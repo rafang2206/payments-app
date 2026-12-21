@@ -38,6 +38,7 @@ src/
 - Se persiste en localStorage solo una lista blanca (`checkout`, `transaction`), en `src/app/persistence.ts`, con versión de esquema (`STORAGE_VERSION`) y validación de la estructura al cargar. Si cambias la forma de un slice persistido, sube la versión y actualiza la validación.
 - **El slice `card` nunca se persiste.** Solo guarda en memoria el token, la marca, los últimos 4 dígitos y las cuotas. El número, el CVC, el titular y el vencimiento nunca entran al store: viven en el estado local del formulario, que se limpia al tokenizar. Si el usuario recarga antes de pagar, vuelve a introducir la tarjeta.
 - `checkoutReset` termina el flujo y limpia el checkout, la tarjeta y la transacción.
+- **Formulario de pago y entrega** (`features/checkout/CheckoutDetailsModal.tsx`): se abre con el paso `details` y guarda sus valores en estado local. Las reglas son funciones puras: las de la tarjeta (Luhn, marca, vencimiento, CVC, titular) en `#/shared/lib/card` y las del formulario en `detailsForm.ts`, con los mismos límites que el backend. Los errores aparecen al salir de cada campo y «Continuar» sigue deshabilitado hasta que todo es válido. Al continuar solo el cliente y la entrega pasan al store (`detailsSubmitted`); la tarjeta se queda en el formulario.
 - Al recargar se restaura el paso del flujo. Si hay una transacción `PENDING`, se retoma la consulta de su estado; nunca se vuelve a cobrar.
 
 ## UI y UX
@@ -58,6 +59,7 @@ src/
   - `Input`: etiqueta, `hint` y `error` enlazados al campo (`aria-describedby`, `aria-invalid`); `trailing` para el logo de la marca. El texto es de 16 px para que iOS no haga zoom.
   - `Modal`: hoja inferior en móvil y tarjeta centrada desde `sm`. Atrapa el foco, cierra con Escape, el fondo o la X, bloquea el scroll y devuelve el foco. `dismissible={false}` mientras se procesa un pago; `initialFocus` para enfocar el primer campo.
   - `Backdrop`, `Spinner` (con `label` es una región `status` que se anuncia; sin él es decorativo) y `Badge` (tonos `neutral`, `success`, `danger`, `warning` e `info`).
+- `Select` es un select nativo con etiqueta (en móvil abre el selector del teléfono).
 - Los textos de la interfaz van en español; el código, en inglés. `cn()` de `#/shared/lib/cn` une clases condicionales.
 
 ## Configuración

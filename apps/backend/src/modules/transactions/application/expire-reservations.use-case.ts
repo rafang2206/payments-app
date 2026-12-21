@@ -1,6 +1,6 @@
 import { Clock } from '../../../shared/domain/clock';
 import { DomainError } from '../../../shared/domain/domain-error';
-import { ok, Result } from '../../../shared/domain/result';
+import { fail, ok, Result } from '../../../shared/domain/result';
 import { settlementFor } from '../domain/settlement';
 import { TransactionStatus } from '../domain/transaction';
 import { TransactionRepository } from '../domain/transaction.repository';
@@ -31,17 +31,22 @@ export class ExpireReservationsUseCase {
       this.clock.now(),
       EXPIRY_BATCH_SIZE,
     );
-    return found.flatMapAsync(async (ids) => {
-      let expired = 0;
-      for (const id of ids) {
-        const result = await this.expire(id);
-        if (!result.ok) {
-          return result;
+    // The return type is explicit: without it, TypeScript has to pick between
+    // `number` and `boolean` for the result, and its pick depends on the order
+    // it checks the files in (it differs between tsc, ts-jest and CI).
+    return found.flatMapAsync(
+      async (ids): Promise<Result<number, DomainError>> => {
+        let expired = 0;
+        for (const id of ids) {
+          const result = await this.expire(id);
+          if (!result.ok) {
+            return fail(result.error);
+          }
+          expired += result.value ? 1 : 0;
         }
-        expired += result.value ? 1 : 0;
-      }
-      return ok(expired);
-    });
+        return ok(expired);
+      },
+    );
   }
 
   /** Expires one purchase; `false` if it was finished or sent meanwhile. */
