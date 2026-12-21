@@ -121,6 +121,7 @@ src/
   - **Reservas vencidas:** `ExpireReservationsUseCase` las libera (transacción `ERROR`) solo si el pago nunca se pidió (`onlyIfUnsent`). Lo usan `GET /transactions/:id` y `ReservationExpiryJob` (`@nestjs/schedule`, cada minuto, sin solaparse, hasta 100 por ejecución).
   - **Webhook:** `GatewayEventVerifier` (puerto `PaymentEventVerifier`) recalcula el checksum con las propiedades que el propio evento declara firmadas, el `timestamp` y `PAYMENT_EVENTS_SECRET`, y lo compara en tiempo constante. `HandlePaymentEventUseCase` busca la transacción por referencia, ignora las ajenas o con otro monto, guarda el id externo si faltaba y finaliza con B11. `@nestjs/webhooks` no encaja: firma el cuerpo crudo con HMAC.
   - En los e2e, la pasarela se simula sustituyendo `FETCH` (así se prueba también el adaptador) y `DELAY` (para no esperar), con `FakeGateway` de `test/fixtures/fake-gateway.ts`.
+- Los montos de una compra solo se calculan con `purchaseAmounts` (`modules/transactions/domain/transaction.ts`): la usan `Transaction.open` y la cotización (`QuotePurchaseUseCase`, `POST /transactions/quote`), que no crea ni reserva nada.
 - Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
 ## Tests

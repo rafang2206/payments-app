@@ -21,6 +21,14 @@ export const createTransactionSchema = z.strictObject({
 
 export type CreateTransactionBody = z.infer<typeof createTransactionSchema>;
 
+/** Body of `POST /transactions/quote`: what the summary is about to buy. */
+export const quotePurchaseSchema = z.strictObject({
+  productId: z.uuid(),
+  quantity: z.int().min(1).max(MAX_QUANTITY_PER_PURCHASE),
+});
+
+export type QuotePurchaseBody = z.infer<typeof quotePurchaseSchema>;
+
 /** Most installments the checkout offers. */
 export const MAX_INSTALLMENTS = 36;
 

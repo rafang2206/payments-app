@@ -17,10 +17,12 @@ import { GetTransactionUseCase } from './application/get-transaction.use-case';
 import { HandlePaymentEventUseCase } from './application/handle-payment-event.use-case';
 import { FinalizeTransactionUseCase } from './application/finalize-transaction.use-case';
 import { PayTransactionUseCase } from './application/pay-transaction.use-case';
+import { QuotePurchaseUseCase } from './application/quote-purchase.use-case';
 import { CHECKOUT_SETTINGS, CheckoutSettings } from './domain/checkout';
 import { PAYMENT_POLLING, PaymentPolling } from './domain/payment';
 import { TRANSACTION_REPOSITORY } from './domain/transaction.repository';
 import { PaymentEventsController } from './infrastructure/http/payment-events.controller';
+import { PurchaseQuotesController } from './infrastructure/http/purchase-quotes.controller';
 import { TransactionsController } from './infrastructure/http/transactions.controller';
 import { ReservationExpiryJob } from './infrastructure/jobs/reservation-expiry.job';
 import { TransactionOrmEntity } from './infrastructure/persistence/transaction.orm-entity';
@@ -34,7 +36,11 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
     CustomersModule,
     PaymentGatewayModule,
   ],
-  controllers: [TransactionsController, PaymentEventsController],
+  controllers: [
+    PurchaseQuotesController,
+    TransactionsController,
+    PaymentEventsController,
+  ],
   providers: [
     { provide: TRANSACTION_REPOSITORY, useClass: TypeOrmTransactionRepository },
     {
@@ -58,6 +64,10 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
       provide: PAYMENT_POLLING,
       useValue: { attempts: 5, intervalMs: 1500 } satisfies PaymentPolling,
     },
+    provideUseCase(QuotePurchaseUseCase, [
+      PRODUCT_REPOSITORY,
+      CHECKOUT_SETTINGS,
+    ]),
     provideUseCase(FinalizeTransactionUseCase, [TRANSACTION_REPOSITORY]),
     provideUseCase(ExpireReservationsUseCase, [TRANSACTION_REPOSITORY, CLOCK]),
     provideUseCase(GetTransactionUseCase, [

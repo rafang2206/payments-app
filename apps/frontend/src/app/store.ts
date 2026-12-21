@@ -1,6 +1,7 @@
 import { combineSlices, configureStore } from '@reduxjs/toolkit'
 import cardSlice from '../features/card/cardSlice'
 import paymentTermsSlice from '../features/card/paymentTermsSlice'
+import quoteSlice from '../features/checkout/quoteSlice'
 import checkoutSlice from '../features/checkout/checkoutSlice'
 import productsSlice from '../features/products/productsSlice'
 import transactionSlice from '../features/transaction/transactionSlice'
@@ -15,6 +16,7 @@ const rootReducer = combineSlices(
   checkoutSlice,
   cardSlice,
   paymentTermsSlice,
+  quoteSlice,
   transactionSlice,
 )
 

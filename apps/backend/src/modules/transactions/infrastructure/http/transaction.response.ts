@@ -1,5 +1,6 @@
 import { CURRENCY } from '../../../../shared/domain/currency';
 import { DeliveryResponse } from '../../../deliveries/infrastructure/http/delivery.response';
+import { PurchaseQuote } from '../../application/quote-purchase.use-case';
 import { PendingPurchase } from '../../domain/checkout';
 import { PaymentOutcome } from '../../domain/payment';
 import { TransactionStatus } from '../../domain/transaction';
@@ -10,6 +11,25 @@ export class TransactionAmountsResponse {
   baseFeeInCents: number;
   deliveryFeeInCents: number;
   totalInCents: number;
+}
+
+/** What a purchase would cost, before it is created. Nothing is reserved. */
+export class PurchaseQuoteResponse {
+  productId: string;
+  quantity: number;
+  currency: string;
+  unitPriceInCents: number;
+  amounts: TransactionAmountsResponse;
+
+  static from(quote: PurchaseQuote): PurchaseQuoteResponse {
+    return Object.assign(new PurchaseQuoteResponse(), {
+      productId: quote.productId,
+      quantity: quote.quantity,
+      currency: CURRENCY,
+      unitPriceInCents: quote.unitPriceInCents,
+      amounts: { ...quote.amounts },
+    });
+  }
 }
 
 /** A purchase with its amounts, reservation and delivery. */

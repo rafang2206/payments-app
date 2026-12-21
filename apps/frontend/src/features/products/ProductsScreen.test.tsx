@@ -2,7 +2,13 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mockFetch } from '../../../test/fixtures/fetch'
 import { renderWithStore } from '../../../test/fixtures/render'
-import { aProduct } from '../../../test/fixtures/state'
+import {
+  aCustomer,
+  aDelivery,
+  aProduct,
+  aQuote,
+  aTokenizedCard,
+} from '../../../test/fixtures/state'
 import { ProductsScreen } from './ProductsScreen'
 import { PRODUCTS_LOAD_ERROR } from './productsThunks'
 import { initialCheckoutState } from '#/features/checkout/checkoutSlice'
@@ -90,6 +96,56 @@ describe('ProductsScreen', () => {
     ).toBeInTheDocument()
     expect(store.getState().checkout.step).toBe('product')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the summary over the products once the card is tokenized', async () => {
+    mockFetch({ body: catalog }, { body: aQuote() })
+    renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'prod-1',
+        customer: aCustomer(),
+        delivery: aDelivery(),
+      },
+      card: aTokenizedCard(),
+    })
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Resumen de tu compra' }),
+    ).toBeInTheDocument()
+  })
+
+  it('asks for the card again when a refresh lost it on the summary', async () => {
+    mockFetch({ body: catalog })
+    const { store } = renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'prod-1',
+        customer: aCustomer(),
+        delivery: aDelivery(),
+      },
+    })
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Datos de pago y entrega' }),
+    ).toBeInTheDocument()
+    expect(store.getState().checkout.step).toBe('details')
+    expect(screen.getByLabelText('Nombre completo')).toHaveValue('Ana Pérez')
+  })
+
+  it('closes a restored summary whose product is gone', async () => {
+    mockFetch({ body: catalog })
+    const { store } = renderWithStore(<ProductsScreen />, {
+      checkout: { ...initialCheckoutState, step: 'summary', productId: 'x' },
+      card: aTokenizedCard(),
+    })
+
+    expect(
+      await screen.findByRole('article', { name: 'Wireless headphones' }),
+    ).toBeInTheDocument()
+    expect(store.getState().checkout.step).toBe('product')
   })
 
   it('shows the error and retries', async () => {
