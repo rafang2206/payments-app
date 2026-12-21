@@ -1,15 +1,20 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '#/app/hooks'
 import { selectHasCardToken } from '#/features/card/cardSlice'
+import { PaymentResult } from '#/features/transaction/PaymentResult'
 import {
   payPurchase,
   resumePayment,
 } from '#/features/transaction/paymentThunks'
-import { selectIsPaymentInFlight } from '#/features/transaction/transactionSlice'
+import {
+  selectIsPaymentInFlight,
+  selectTransaction,
+} from '#/features/transaction/transactionSlice'
 import { CheckoutDetailsModal } from '#/features/checkout/CheckoutDetailsModal'
 import { CheckoutSummary } from '#/features/checkout/CheckoutSummary'
 import {
   checkoutCancelled,
+  checkoutReset,
   checkoutStarted,
   detailsEditRequested,
   selectCheckout,
@@ -27,7 +32,10 @@ import type { Product } from './productsSlice'
 
 const GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3'
 
-/** Screen 1 (and 5): the catalog, with its stock, ready to pay. */
+/**
+ * Screens 1 and 5: the catalog, with its stock, ready to pay. The checkout
+ * (2 and 3) and the result (4) open over it.
+ */
 export function ProductsScreen() {
   const dispatch = useAppDispatch()
   const products = useAppSelector(selectProducts)
@@ -40,6 +48,7 @@ export function ProductsScreen() {
   )
   const hasCardToken = useAppSelector(selectHasCardToken)
   const paymentInFlight = useAppSelector(selectIsPaymentInFlight)
+  const transaction = useAppSelector(selectTransaction)
 
   // Always fresh on arrival: the stock may have changed since the last visit.
   useEffect(() => {
@@ -61,6 +70,12 @@ export function ProductsScreen() {
   useEffect(() => {
     if (cardLost) dispatch(detailsEditRequested())
   }, [cardLost, dispatch])
+
+  // A result restored without its transaction has nothing to show.
+  const resultLost = checkout.step === 'result' && !transaction
+  useEffect(() => {
+    if (resultLost) dispatch(checkoutReset())
+  }, [resultLost, dispatch])
 
   // A payment sent before a refresh is followed until it is final.
   useEffect(() => {
@@ -136,6 +151,12 @@ export function ProductsScreen() {
           product={selected}
           onPay={() => void dispatch(payPurchase())}
           onCheckAgain={() => void dispatch(resumePayment())}
+        />
+      )}
+      {checkout.step === 'result' && transaction && (
+        <PaymentResult
+          transaction={transaction}
+          product={selected ?? undefined}
         />
       )}
     </section>

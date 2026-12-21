@@ -150,6 +150,41 @@ describe('ProductsScreen', () => {
     expect(store.getState().checkout.step).toBe('product')
   })
 
+  it('shows the result over the catalog', async () => {
+    mockFetch({ body: catalog })
+    renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'result',
+        productId: 'prod-1',
+      },
+      transaction: {
+        current: aTransaction({ status: 'APPROVED', paymentSent: true }),
+      },
+    })
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Pago aprobado' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText('1 × Wireless headphones'),
+    ).toBeInTheDocument()
+  })
+
+  it('closes a restored result that lost its transaction', async () => {
+    mockFetch({ body: catalog })
+    const { store } = renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'result',
+        productId: 'prod-1',
+      },
+    })
+
+    await waitFor(() => expect(store.getState().checkout.step).toBe('product'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('pays from the summary', async () => {
     const fetch = mockFetch(
       { body: catalog },

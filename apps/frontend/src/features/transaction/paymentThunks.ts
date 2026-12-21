@@ -1,10 +1,12 @@
 import type { AppDispatch, RootState } from '#/app/store'
 import { cardTokenSpent, selectCard } from '#/features/card/cardSlice'
 import {
+  checkoutReset,
   detailsEditRequested,
   resultShown,
   selectCheckout,
 } from '#/features/checkout/checkoutSlice'
+import { loadProducts } from '#/features/products/productsThunks'
 import { ApiError } from '#/shared/lib/http'
 import {
   paymentFailed,
@@ -226,5 +228,17 @@ export function resumePayment(options: Partial<PollOptions> = {}) {
     }
     dispatch(paymentStarted())
     await dispatch(pollStatus(transaction.id, polling))
+  }
+}
+
+/**
+ * "Back to the products": ends the flow (checkout, card and transaction are
+ * cleared) and reloads the catalog, so the stock shown is the one after the
+ * purchase.
+ */
+export function finishPurchase() {
+  return async (dispatch: AppDispatch) => {
+    dispatch(checkoutReset())
+    await dispatch(loadProducts())
   }
 }

@@ -1,6 +1,7 @@
 import { makeStore } from '#/app/store'
 import { mockFetch } from '../../../test/fixtures/fetch'
 import { aQuote } from '../../../test/fixtures/state'
+import { checkoutReset } from './checkoutSlice'
 import { initialQuoteState } from './quoteSlice'
 import {
   QUOTE_ERROR,
@@ -77,5 +78,15 @@ describe('loadQuote', () => {
       quote: null,
       error: message,
     })
+  })
+
+  it('forgets the quote when the flow ends', async () => {
+    mockFetch({ body: aQuote() })
+    const store = makeStore()
+    await store.dispatch(loadQuote('prod-1', 1))
+
+    store.dispatch(checkoutReset())
+
+    expect(store.getState().quote).toEqual(initialQuoteState)
   })
 })
