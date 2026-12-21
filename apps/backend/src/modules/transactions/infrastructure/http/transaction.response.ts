@@ -44,6 +44,11 @@ export class TransactionResponse {
   quantity: number;
   currency: string;
   amounts: TransactionAmountsResponse;
+  /**
+   * Whether the payment was sent, or is being sent, to the gateway. While it
+   * is `false` nothing was charged, and the purchase can still be paid.
+   */
+  paymentSent: boolean;
   /** Until when the units stay reserved if the payment is not sent. */
   reservationExpiresAt: string;
   delivery: DeliveryResponse;
@@ -70,6 +75,7 @@ export class TransactionResponse {
         deliveryFeeInCents: transaction.deliveryFeeInCents,
         totalInCents: transaction.totalInCents,
       },
+      paymentSent: transaction.wasSentToGateway,
       reservationExpiresAt: reservation.expiresAt.toISOString(),
       delivery: DeliveryResponse.from(delivery),
       createdAt: transaction.createdAt.toISOString(),

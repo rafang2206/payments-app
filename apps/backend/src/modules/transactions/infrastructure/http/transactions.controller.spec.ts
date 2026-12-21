@@ -63,6 +63,7 @@ describe('TransactionsController', () => {
         deliveryFeeInCents: 1_000_000,
         totalInCents: 27_280_000,
       },
+      paymentSent: false,
       reservationExpiresAt: '2026-01-15T10:15:00.000Z',
       delivery: { id: IDS.delivery, editable: true },
       createdAt: '2026-01-15T10:00:00.000Z',

@@ -38,8 +38,11 @@ export interface NewPurchase {
   delivery: Delivery
 }
 
+/** A new purchase, before the app tags it with its `purchaseKey`. */
+export type CreatedTransaction = Omit<Transaction, 'purchaseKey'>
+
 /** A purchase as the API returns it, reduced to what the app keeps. */
-function toTransaction(body: unknown): Transaction {
+function toTransaction(body: unknown): CreatedTransaction {
   const t = record(body)
   const amounts = record(t.amounts)
   const cents = [
@@ -69,7 +72,7 @@ function toTransaction(body: unknown): Transaction {
       deliveryFeeInCents,
       totalInCents,
     },
-    paymentSent: false,
+    paymentSent: t.paymentSent === true,
   }
 }
 
@@ -79,7 +82,7 @@ function toTransaction(body: unknown): Transaction {
  */
 export async function createTransaction(
   purchase: NewPurchase,
-): Promise<Transaction> {
+): Promise<CreatedTransaction> {
   const { postalCode, ...delivery } = purchase.delivery
   return toTransaction(
     await apiRequest(
@@ -104,12 +107,21 @@ export interface PaymentRequest {
 export interface PaymentStatus {
   status: TransactionStatus
   statusMessage: string | null
+  /**
+   * Whether the payment reached the gateway. Only `false` when the API says
+   * so: if in doubt it counts as sent, so it is never sent twice.
+   */
+  paymentSent: boolean
 }
 
 function toPaymentStatus(body: unknown): PaymentStatus {
-  const { status, statusMessage } = record(body)
+  const { status, statusMessage, paymentSent } = record(body)
   if (!isStatus(status)) throw invalid('payment')
-  return { status, statusMessage: statusMessageOf(statusMessage) }
+  return {
+    status,
+    statusMessage: statusMessageOf(statusMessage),
+    paymentSent: paymentSent !== false,
+  }
 }
 
 /**

@@ -70,8 +70,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ✅ Hecho |
 | F7 | Pantalla 3: resumen en backdrop | F5 | ✅ Hecho |
 | F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ✅ Hecho |
-| F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | 🟦 En progreso |
-| F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ⬜ Pendiente |
+| F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ✅ Hecho |
+| F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | 🟦 En progreso |
 | F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ⬜ Pendiente |
 
 ### Fase 4 — Calidad
@@ -424,6 +424,19 @@ Implementación:
 - Al recargar se restaura el paso actual.
 - Si hay una transacción `PENDING`, se reanuda la consulta de estado en lugar de cobrar de nuevo.
 - Como la tarjeta no se persiste, si se recarga antes de pagar el usuario vuelve a la pantalla 2 con los datos del cliente y de la entrega ya rellenados, y solo vuelve a introducir la tarjeta.
+
+Implementación:
+- Lo que ya cubrían F2, F7, F8 y F9: el paso, el cliente, la entrega y la transacción se restauran desde `localStorage`. En el resumen sin token se vuelve al formulario relleno (solo falta la tarjeta). Un pago enviado y `PENDING` se sigue consultando, y el resultado se mantiene.
+- **Recargar mientras se paga.** La transacción se marca con `paymentSent` **antes** de enviar el pago, no al recibir la respuesta. Antes, una recarga en ese intervalo devolvía al formulario, y el siguiente «Pagar» abría otra transacción: si el primer pago había llegado a la pasarela, se cobraba dos veces. Ahora se retoma la consulta de esa transacción.
+- **Un pago que nunca salió.** `GET /transactions/:id` devuelve `paymentSent` (en el backend, `wasSentToGateway`: tiene id externo o `payment_requested_at`). Si la consulta dice `PENDING` y `paymentSent: false`, no se cobró nada: la transacción vuelve a poder pagarse y el formulario lo avisa («Tu pago no llegó a enviarse…»). Si la API no envía el campo, el pago cuenta como enviado.
+- **Reutilizar la compra sin pagar.** La transacción guarda `purchaseKey` (producto, cantidad, cliente y entrega, con `purchaseKeyOf`). Una compra `PENDING` sin pagar se paga de nuevo con la nueva tarjeta si la clave coincide, sin abrir otra, así las unidades no se reservan dos veces (con el último ejemplar, la segunda compra habría fallado por falta de stock). Pasa tras una recarga, tras «Tu pago no llegó a enviarse», tras una tarjeta rechazada por la pasarela (el backend libera la marca con un 4xx) o tras una petición rechazada. Si cambió algo de lo comprado, se abre otra y la anterior vence sola a los `RESERVATION_TTL_MINUTES`. Con `RESERVATION_EXPIRED` o `TRANSACTION_NOT_FOUND` se descarta.
+- **Contratos de un solo uso.** Los tokens de aceptación de la pasarela sirven para un solo pago. El frontend pedía los contratos una vez por sesión, así que la segunda compra sin recargar fallaba con `422 INPUT_VALIDATION_ERROR (acceptance_token)` (502 `PAYMENT_GATEWAY_REJECTED` en la API). Ahora `paymentTerms` se vacía cuando un pago usa el token (`cardTokenSpent`) y al terminar el flujo, y el formulario pide contratos nuevos.
+- `STORAGE_VERSION` pasa a 3 por el campo nuevo de la transacción.
+- Verificado en el navegador a 375 × 667 contra el backend local y el sandbox real con la tarjeta de prueba:
+  - Recarga en el resumen: el formulario volvió con el cliente y la entrega, y sin tarjeta.
+  - Recarga 0,9 s después de pulsar «Pagar»: el resumen volvió bloqueado en «Procesando pago…» y terminó en «Pago aprobado», con una sola transacción en la base de datos.
+  - Dos compras seguidas sin recargar: la primera con la tarjeta de aprobación y la segunda con la de rechazo. Terminaron en `APPROVED` y `DECLINED`; la rechazada mostró el motivo del sandbox y liberó su reserva, sin errores de validación en la pasarela.
+  - Compra abierta y guardada como enviada sin haberse pagado: volvió al formulario con el aviso, y al pagar se cobró esa misma transacción sin crear otra. El stock bajó una unidad por compra y no quedaron reservas colgadas.
 
 **F11 — Pulido**
 - Probado en Chrome, Safari y Firefox, en móvil y en escritorio.

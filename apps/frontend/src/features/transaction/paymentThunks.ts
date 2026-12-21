@@ -23,7 +23,9 @@ import {
 } from './transactionApi'
 import type { PaymentStatus } from './transactionApi'
 import {
+  paymentNotSent,
   paymentSent,
+  purchaseKeyOf,
   selectIsPaymentInFlight,
   selectTransaction,
   transactionCreated,
@@ -40,6 +42,8 @@ export const PAY_EXPIRED_ERROR =
   'Tu reserva venció antes de pagar. Inténtalo de nuevo.'
 export const PAY_CARD_REJECTED_ERROR =
   'La pasarela rechazó el pago. Revisa los datos de tu tarjeta e inténtalo de nuevo.'
+export const PAY_NOT_SENT_ERROR =
+  'Tu pago no llegó a enviarse y no se hizo ningún cobro. Ingresa tu tarjeta de nuevo para pagar.'
 export const PAY_MISSING_DATA_ERROR =
   'Faltan datos para pagar. Revisa tus datos e inténtalo de nuevo.'
 
@@ -82,11 +86,26 @@ type Thunk = (dispatch: AppDispatch, getState: () => RootState) => Promise<void>
 /** Applies a status; a final one ends the flow on the result screen. */
 function settle(id: string, payment: PaymentStatus): Thunk {
   return async (dispatch) => {
-    dispatch(transactionStatusChanged({ id, ...payment }))
-    if (payment.status !== 'PENDING') {
+    const { status, statusMessage } = payment
+    dispatch(transactionStatusChanged({ id, status, statusMessage }))
+    if (status !== 'PENDING') {
       dispatch(paymentSettled())
       dispatch(resultShown())
     }
+  }
+}
+
+/**
+ * The payment never reached the gateway (the page was reloaded before it
+ * left, or the request was lost): nothing was charged, so the same purchase
+ * is paid again once the card is entered anew.
+ */
+function notSent(id: string): Thunk {
+  return async (dispatch) => {
+    dispatch(paymentNotSent({ id }))
+    dispatch(cardTokenSpent())
+    dispatch(paymentFailed(PAY_NOT_SENT_ERROR))
+    dispatch(detailsEditRequested())
   }
 }
 
@@ -95,12 +114,18 @@ function pollStatus(id: string, options: PollOptions): Thunk {
   return async (dispatch, getState) => {
     for (let attempt = 0; attempt < options.attempts; attempt++) {
       await options.wait(options.intervalMs)
+      let read: PaymentStatus
       try {
-        await dispatch(settle(id, await fetchTransactionStatus(id)))
+        read = await fetchTransactionStatus(id)
       } catch {
         // A failed read is retried on the next attempt.
         continue
       }
+      if (read.status === 'PENDING' && !read.paymentSent) {
+        await dispatch(notSent(id))
+        return
+      }
+      await dispatch(settle(id, read))
       if (!selectIsPaymentInFlight(getState())) {
         return
       }
@@ -113,7 +138,9 @@ function pollStatus(id: string, options: PollOptions): Thunk {
  * "Pay": saves the customer, opens the purchase (which reserves the units),
  * and charges it once with the card token, which is then dropped. A payment
  * still `PENDING` is followed until it is final. A payment already sent is
- * never sent again: its status is read instead.
+ * never sent again: its status is read instead. A purchase opened earlier
+ * and not paid (after a refresh or a refused card) is paid again, unless what
+ * is bought changed, so the units are not reserved twice.
  */
 export function payPurchase(options: Partial<PollOptions> = {}) {
   const polling = { ...defaultPolling, ...options }
@@ -144,18 +171,33 @@ export function payPurchase(options: Partial<PollOptions> = {}) {
     }
     dispatch(paymentStarted())
 
-    // Nothing is charged yet: any failure here can simply be retried.
+    const purchaseKey = purchaseKeyOf({
+      productId,
+      quantity,
+      customer,
+      delivery,
+    })
+    const unpaid = selectTransaction(state)
     let id: string
+    // Nothing is charged yet: any failure here can simply be retried.
     try {
-      const customerId = await saveCustomer(customer)
-      const transaction = await createTransaction({
-        productId,
-        customerId,
-        quantity,
-        delivery,
-      })
-      dispatch(transactionCreated(transaction))
-      id = transaction.id
+      if (
+        unpaid?.status === 'PENDING' &&
+        !unpaid.paymentSent &&
+        unpaid.purchaseKey === purchaseKey
+      ) {
+        id = unpaid.id
+      } else {
+        const customerId = await saveCustomer(customer)
+        const transaction = await createTransaction({
+          productId,
+          customerId,
+          quantity,
+          delivery,
+        })
+        dispatch(transactionCreated({ ...transaction, purchaseKey }))
+        id = transaction.id
+      }
     } catch (error) {
       const code = codeOf(error)
       dispatch(
@@ -170,6 +212,9 @@ export function payPurchase(options: Partial<PollOptions> = {}) {
       return
     }
 
+    // Marked before it leaves: if the page is reloaded meanwhile, its status
+    // is read instead of paying again.
+    dispatch(paymentSent({ id }))
     let result: PaymentStatus
     try {
       result = await payTransaction(id, {
@@ -182,29 +227,35 @@ export function payPurchase(options: Partial<PollOptions> = {}) {
       const code = codeOf(error)
       if (UNCERTAIN.has(code)) {
         // It may have been charged: follow it, never send it again.
-        dispatch(paymentSent({ id }))
         dispatch(cardTokenSpent())
         await dispatch(pollStatus(id, polling))
       } else if (code === 'PAYMENT_GATEWAY_REJECTED') {
-        // The token was refused: a new one is needed. The unpaid purchase
-        // is left to expire, which frees its units.
-        dispatch(transactionDiscarded())
+        // The token was refused before charging: a new one is needed, and
+        // the same purchase (with its reservation) is paid with it.
+        dispatch(paymentNotSent({ id }))
         dispatch(cardTokenSpent())
         dispatch(paymentFailed(PAY_CARD_REJECTED_ERROR))
         dispatch(detailsEditRequested())
-      } else {
+      } else if (
+        code === 'RESERVATION_EXPIRED' ||
+        code === 'TRANSACTION_NOT_FOUND'
+      ) {
+        // That purchase is over: the next attempt opens a new one.
         dispatch(transactionDiscarded())
         dispatch(
           paymentFailed(
             code === 'RESERVATION_EXPIRED' ? PAY_EXPIRED_ERROR : PAY_ERROR,
           ),
         )
+      } else {
+        // Refused before charging: it can be paid again as it is.
+        dispatch(paymentNotSent({ id }))
+        dispatch(paymentFailed(PAY_ERROR))
       }
       return
     }
 
     // The token was used: it is dropped from memory.
-    dispatch(paymentSent({ id }))
     dispatch(cardTokenSpent())
     await dispatch(settle(id, result))
     if (result.status === 'PENDING') {

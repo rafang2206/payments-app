@@ -194,6 +194,18 @@ describe('persistence', () => {
         },
       ],
       [
+        'a transaction without purchaseKey (version 2)',
+        {
+          version: STORAGE_VERSION,
+          state: {
+            ...savedState,
+            transaction: {
+              current: { ...aTransaction(), purchaseKey: undefined },
+            },
+          },
+        },
+      ],
+      [
         'a status message that is not text',
         {
           version: STORAGE_VERSION,

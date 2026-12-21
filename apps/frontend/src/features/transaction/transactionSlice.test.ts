@@ -1,8 +1,14 @@
-import { aTransaction } from '../../../test/fixtures/state'
+import {
+  aCustomer,
+  aDelivery,
+  aTransaction,
+} from '../../../test/fixtures/state'
 import { makeStore } from '../../app/store'
 import { checkoutReset } from '../checkout/checkoutSlice'
 import {
+  paymentNotSent,
   paymentSent,
+  purchaseKeyOf,
   selectIsPaymentInFlight,
   selectIsTransactionPending,
   selectTransaction,
@@ -104,6 +110,31 @@ describe('transactionSlice', () => {
       'Fondos insuficientes',
     )
     expect(selectIsPaymentInFlight(store.getState())).toBe(false)
+  })
+
+  it('makes an unsent payment payable again', () => {
+    const store = makeStore()
+    store.dispatch(transactionCreated(aTransaction({ paymentSent: true })))
+
+    store.dispatch(paymentNotSent({ id: 'other' }))
+    expect(selectIsPaymentInFlight(store.getState())).toBe(true)
+
+    store.dispatch(paymentNotSent({ id: 'txn-1' }))
+    expect(selectIsPaymentInFlight(store.getState())).toBe(false)
+  })
+
+  it('identifies a purchase by everything that was bought', () => {
+    const purchase = {
+      productId: 'prod-1',
+      quantity: 1,
+      customer: aCustomer(),
+      delivery: aDelivery(),
+    }
+
+    expect(purchaseKeyOf(purchase)).toBe(purchaseKeyOf({ ...purchase }))
+    expect(purchaseKeyOf(purchase)).not.toBe(
+      purchaseKeyOf({ ...purchase, delivery: aDelivery({ city: 'Cali' }) }),
+    )
   })
 
   it('discards the transaction', () => {
