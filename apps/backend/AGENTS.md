@@ -44,6 +44,10 @@ src/
 - `application/` depende solo de `domain/`. Los casos de uso reciben los puertos por inyección, registrados con un token (`Symbol`) y `useClass` en el módulo.
 - El lint hace cumplir estas dos reglas (`no-restricted-imports` en `.oxlintrc.json`): falla si `domain/` o `application/` importan `@nestjs/*`, el ORM, librerías HTTP o `infrastructure/`, o si `domain/` importa `application/`. Si añades una librería de infraestructura, súmala a esa lista.
 - Los **controllers no contienen lógica de negocio**: validan la entrada con DTOs, llaman a un caso de uso y traducen el resultado a HTTP.
+- Como `application/` no puede importar Nest, los casos de uso son clases sin decoradores que reciben los puertos por constructor. El módulo los registra con `useFactory` e `inject: [TOKEN_DEL_PUERTO]` (ver `products.module.ts`). El adaptador del puerto se registra con `{ provide: TOKEN, useClass: Adaptador }`.
+- Los puertos de lectura devuelven `null` en el carril de éxito cuando algo no existe; el caso de uso decide si eso es un error (`NotFoundError`). Los errores de cada contexto se crean con funciones de `domain/<entidad>.errors.ts` (`productNotFound(id)`).
+- Las respuestas HTTP son clases `*Response` con un `static from(entidad)` en `infrastructure/http/`; nunca se devuelve la entidad de dominio ni la del ORM.
+- Los ids de ruta se validan con `uuidParam('INVALID_<RECURSO>_ID')` de `src/shared/infrastructure/http/uuid-param.pipe.ts`, que responde 400 con el mismo cuerpo que los errores de dominio.
 - Las entidades del ORM no salen de `infrastructure/`; siempre se mapean a entidades de dominio.
 
 ## Railway Oriented Programming
