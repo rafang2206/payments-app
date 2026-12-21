@@ -8,6 +8,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
+      - '.dockerignore'
       - '.github/workflows/backend.yml'
   push:
     branches: [develop, main]
@@ -16,6 +17,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
+      - '.dockerignore'
       - '.github/workflows/backend.yml'
   workflow_dispatch:
 
@@ -110,3 +112,22 @@ jobs:
           path: apps/backend/coverage
           retention-days: 14
           if-no-files-found: ignore
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Builds the production image (not pushed) so that a broken Dockerfile
+      # fails the PR instead of the deployment.
+      - name: Build image
+        working-directory: .
+        run: docker build -f apps/backend/Dockerfile -t payments-backend:ci .
+
+      - name: Check the image runs as a non-root user
+        working-directory: .
+        run: test "$(docker run --rm --entrypoint id payments-backend:ci -u)" != "0"
