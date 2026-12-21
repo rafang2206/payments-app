@@ -15,10 +15,11 @@ const savedRaw = (storage: Storage) =>
 describe('store', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('combines the six slices', () => {
+  it('combines the seven slices', () => {
     expect(Object.keys(makeStore().getState()).sort()).toEqual([
       'card',
       'checkout',
+      'payment',
       'paymentTerms',
       'products',
       'quote',

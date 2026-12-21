@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mockFetch } from '../../../test/fixtures/fetch'
 import { renderWithStore } from '../../../test/fixtures/render'
@@ -8,6 +8,8 @@ import {
   aProduct,
   aQuote,
   aTokenizedCard,
+  aTransaction,
+  aTransactionBody,
 } from '../../../test/fixtures/state'
 import { ProductsScreen } from './ProductsScreen'
 import { PRODUCTS_LOAD_ERROR } from './productsThunks'
@@ -146,6 +148,59 @@ describe('ProductsScreen', () => {
       await screen.findByRole('article', { name: 'Wireless headphones' }),
     ).toBeInTheDocument()
     expect(store.getState().checkout.step).toBe('product')
+  })
+
+  it('pays from the summary', async () => {
+    const fetch = mockFetch(
+      { body: catalog },
+      { body: aQuote() },
+      { status: 201, body: { id: 'cust-1' } },
+      { status: 201, body: aTransactionBody() },
+      { body: { status: 'APPROVED', statusMessage: null } },
+    )
+    const { store } = renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'prod-1',
+        customer: aCustomer(),
+        delivery: aDelivery(),
+      },
+      card: aTokenizedCard(),
+    })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^Pagar \$/ }),
+    )
+
+    await waitFor(() => expect(store.getState().checkout.step).toBe('result'))
+    expect(fetch).toHaveBeenCalledTimes(5)
+    expect(store.getState().transaction.current?.status).toBe('APPROVED')
+  })
+
+  it('follows a payment sent before a refresh instead of asking for the card', async () => {
+    mockFetch(
+      { body: catalog },
+      { body: aQuote() },
+      { body: aTransactionBody({ status: 'APPROVED' }) },
+    )
+    const { store } = renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'prod-1',
+        customer: aCustomer(),
+        delivery: aDelivery(),
+      },
+      transaction: { current: aTransaction({ paymentSent: true }) },
+    })
+
+    expect(
+      await screen.findByRole('button', { name: 'Procesando pago…' }),
+    ).toBeDisabled()
+    await waitFor(() => expect(store.getState().checkout.step).toBe('result'), {
+      timeout: 5000,
+    })
   })
 
   it('shows the error and retries', async () => {

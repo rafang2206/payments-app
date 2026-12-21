@@ -68,8 +68,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ✅ Hecho |
 | F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ✅ Hecho |
 | F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ✅ Hecho |
-| F7 | Pantalla 3: resumen en backdrop | F5 | 🟦 En progreso |
-| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ⬜ Pendiente |
+| F7 | Pantalla 3: resumen en backdrop | F5 | ✅ Hecho |
+| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | 🟦 En progreso |
 | F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ⬜ Pendiente |
 | F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ⬜ Pendiente |
 | F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ⬜ Pendiente |
@@ -398,6 +398,15 @@ Implementación:
 - Al pulsar pagar: crea o actualiza el cliente (B7), crea la transacción (B9) y lanza el pago (B10).
 - Si el estado sigue en `PENDING`, consulta B12 hasta obtener un estado final.
 - Bloquea el botón para evitar dobles envíos y muestra el estado de procesamiento.
+
+Implementación:
+- El thunk `payPurchase` (`features/transaction/paymentThunks.ts`) guarda el cliente (`POST /customers`), crea la transacción `PENDING`, que reserva las unidades (`POST /transactions`), y paga una sola vez con el token (`POST /transactions/:id/payment`). Las llamadas están en `transactionApi.ts`, que valida cada respuesta y traduce `productAmountInCents` a `productInCents`.
+- Tras enviar el pago, la transacción persistida queda marcada con `paymentSent` y el token de la tarjeta y los de aceptación se borran de memoria (`cardTokenSpent`). Se conservan la marca, los últimos 4 dígitos y las cuotas para el resumen. Una transacción con `paymentSent` nunca se vuelve a pagar: solo se consulta su estado.
+- Si el estado sigue en `PENDING`, se consulta `GET /transactions/:id` cada 3 s, hasta 20 veces. Una lectura fallida se reintenta en la siguiente. Con un estado final se guarda junto a su `statusMessage` y se pasa al paso `result` (F9). Si se agotan los intentos, el resumen avisa de que el pago sigue en proceso y ofrece «Consultar de nuevo», nunca «Pagar».
+- Errores. Antes de pagar (sin stock, sin red u otro fallo) no se ha cobrado nada, así que se puede reintentar con la misma tarjeta. Si la pasarela rechaza el token (`PAYMENT_GATEWAY_REJECTED`), se vuelve al formulario con el aviso para escribir la tarjeta de nuevo. La transacción sin pagar se descarta en el frontend, y su reserva vence sola en el backend. Con `RESERVATION_EXPIRED` se puede pagar de nuevo. Cuando el pago pudo llegar a la pasarela (sin red, timeout, respuesta inválida, 5xx o `TRANSACTION_ALREADY_PROCESSED`), se consulta su estado en lugar de repetirlo.
+- Mientras se procesa, el botón muestra «Procesando pago…». Además desaparece «Editar datos» y el modal no se puede cerrar. El progreso (`payment`) vive en memoria.
+- Al recargar con un pago enviado y aún `PENDING`, `ProductsScreen` mantiene el resumen bloqueado y retoma la consulta (`resumePayment`) en vez de pedir la tarjeta. `STORAGE_VERSION` pasó a 2 por los campos nuevos de la transacción (`statusMessage`, `paymentSent`).
+- Verificado en el navegador a 375 × 667 contra el backend local y el sandbox real, con la tarjeta de prueba: cotización, tokenización, cliente, transacción y pago. La pasarela respondió 422 por la firma de integridad, porque el `.env` local tiene un secreto de relleno. El frontend mostró el aviso y volvió al formulario sin cobrar. Falta repetir la prueba con el secreto de integridad real para ver un `APPROVED` o un `DECLINED`.
 
 **F9 — Resultado**
 - Pantalla de aprobado o rechazado con el número de transacción, la referencia y el monto.

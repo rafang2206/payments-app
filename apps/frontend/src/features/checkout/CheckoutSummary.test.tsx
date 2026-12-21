@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { RootState } from '#/app/store'
 import { formatCop } from '#/shared/lib/money'
 import { mockFetch } from '../../../test/fixtures/fetch'
 import { renderWithStore } from '../../../test/fixtures/render'
@@ -9,6 +10,7 @@ import {
   aProduct,
   aQuote,
   aTokenizedCard,
+  aTransaction,
 } from '../../../test/fixtures/state'
 import { CheckoutSummary } from './CheckoutSummary'
 import { initialCheckoutState } from './checkoutSlice'
@@ -24,18 +26,30 @@ const quote = aQuote({
   },
 })
 
-const open = (onPay?: () => void) =>
-  renderWithStore(<CheckoutSummary product={aProduct()} onPay={onPay} />, {
-    checkout: {
-      ...initialCheckoutState,
-      step: 'summary',
-      productId: 'prod-1',
-      quantity: 2,
-      customer: aCustomer(),
-      delivery: aDelivery(),
+const open = (
+  onPay?: () => void,
+  extra: Partial<RootState> = {},
+  onCheckAgain?: () => void,
+) =>
+  renderWithStore(
+    <CheckoutSummary
+      product={aProduct()}
+      onPay={onPay}
+      onCheckAgain={onCheckAgain}
+    />,
+    {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'prod-1',
+        quantity: 2,
+        customer: aCustomer(),
+        delivery: aDelivery(),
+      },
+      card: aTokenizedCard(),
+      ...extra,
     },
-    card: aTokenizedCard(),
-  })
+  )
 
 /** The total as the screen reads it: Testing Library collapses its NBSP. */
 const totalText = formatCop(51_300_000).replace(/\s/g, ' ')
@@ -160,5 +174,77 @@ describe('CheckoutSummary', () => {
     )
 
     expect(store.getState().checkout.step).toBe('product')
+  })
+
+  it('locks the summary while paying', async () => {
+    mockFetch({ body: quote })
+    open(jest.fn(), { payment: { status: 'processing', error: null } })
+
+    const busy = await screen.findByRole('button', { name: 'Procesando pago…' })
+    expect(busy).toBeDisabled()
+    expect(
+      screen.queryByRole('button', { name: 'Editar datos' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Cerrar' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('stays locked for a payment sent and not final, showing the card used', async () => {
+    mockFetch({ body: quote })
+    open(jest.fn(), {
+      card: { ...aTokenizedCard(), token: null, acceptanceToken: null },
+      transaction: { current: aTransaction({ paymentSent: true }) },
+    })
+
+    expect(
+      await screen.findByRole('button', { name: 'Procesando pago…' }),
+    ).toBeDisabled()
+    expect(screen.getByText('•••• 4242')).toBeInTheDocument()
+  })
+
+  it('explains a failed payment and lets the customer try again', async () => {
+    mockFetch({ body: quote })
+    const onPay = jest.fn()
+    open(onPay, { payment: { status: 'failed', error: 'Sin unidades' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Sin unidades')
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: `Pagar ${formatCop(51_300_000)}`,
+      }),
+    )
+    expect(onPay).toHaveBeenCalled()
+  })
+
+  it('offers to check again a payment that is taking long', async () => {
+    mockFetch({ body: quote })
+    const onCheckAgain = jest.fn()
+    open(
+      jest.fn(),
+      {
+        payment: { status: 'stalled', error: null },
+        transaction: { current: aTransaction({ paymentSent: true }) },
+      },
+      onCheckAgain,
+    )
+
+    expect(
+      screen.getByText(/Tu pago sigue en proceso con la pasarela/),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^Pagar/ }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Consultar de nuevo' }),
+    )
+    expect(onCheckAgain).toHaveBeenCalled()
+  })
+
+  it('hides the card block when there is no card to show', () => {
+    mockFetch({ body: quote })
+    open(jest.fn(), { card: { ...aTokenizedCard(), lastFour: null } })
+
+    expect(screen.queryByText(/••••/)).not.toBeInTheDocument()
   })
 })

@@ -39,6 +39,8 @@ export const aTransaction = (
   id: 'txn-1',
   reference: 'REF-0001',
   status: 'PENDING',
+  statusMessage: null,
+  paymentSent: false,
   amounts: {
     productInCents: 25_000_000,
     baseFeeInCents: 300_000,
@@ -74,5 +76,26 @@ export const aTokenizedCard = (
   installments: 3,
   acceptanceToken: 'acceptance-token-fake',
   personalDataAuthToken: 'personal-data-token-fake',
+  ...overrides,
+})
+
+/** `POST /transactions` as the backend answers it. */
+export const aTransactionBody = (overrides: object = {}) => ({
+  id: 'txn-1',
+  reference: 'REF-0001',
+  status: 'PENDING',
+  statusMessage: null,
+  productId: 'prod-1',
+  customerId: 'cust-1',
+  quantity: 1,
+  currency: 'COP',
+  amounts: {
+    productAmountInCents: 25_000_000,
+    baseFeeInCents: 300_000,
+    deliveryFeeInCents: 1_000_000,
+    totalInCents: 26_300_000,
+  },
+  reservationExpiresAt: '2026-12-21T12:15:00.000Z',
+  delivery: {},
   ...overrides,
 })

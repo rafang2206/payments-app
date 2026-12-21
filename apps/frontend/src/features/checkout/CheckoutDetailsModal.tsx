@@ -3,6 +3,7 @@ import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '#/app/hooks'
 import { selectPaymentTerms } from '#/features/card/paymentTermsSlice'
 import { loadPaymentTerms } from '#/features/card/paymentTermsThunks'
+import { selectPayment } from '#/features/transaction/paymentSlice'
 import type { Product } from '#/features/products/productsSlice'
 import {
   detectBrand,
@@ -66,6 +67,10 @@ export function CheckoutDetailsModal({ product }: { product: Product }) {
   })
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  // Why the last payment failed, when it sent the customer back here.
+  const payment = useAppSelector(selectPayment)
+  const shownError =
+    submitError ?? (payment.status === 'failed' ? payment.error : null)
 
   useEffect(() => {
     void dispatch(loadPaymentTerms())
@@ -119,12 +124,12 @@ export function CheckoutDetailsModal({ product }: { product: Product }) {
       initialFocus={cardNumberRef}
       footer={
         <div className="flex flex-col gap-2">
-          {submitError && (
+          {shownError && (
             <p
               role="alert"
               className="text-center text-sm font-medium text-danger"
             >
-              {submitError}
+              {shownError}
             </p>
           )}
           <Button

@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '#/app/hooks'
 import { selectCard } from '#/features/card/cardSlice'
 import type { Product } from '#/features/products/productsSlice'
+import { selectPayment } from '#/features/transaction/paymentSlice'
+import { selectIsPaymentInFlight } from '#/features/transaction/transactionSlice'
 import { formatCop } from '#/shared/lib/money'
 import { Button, Modal, Spinner } from '#/shared/ui'
 import { CardBrandLogo } from './CardBrandLogo'
@@ -50,8 +52,10 @@ function Row({
 
 interface CheckoutSummaryProps {
   product: Product
-  /** "Pay": wired by the payment step (F8). Without it, the button is off. */
+  /** "Pay". Without it, the button is off. */
   onPay?: () => void
+  /** Reads the status again after a payment stalled. */
+  onCheckAgain?: () => void
 }
 
 /**
@@ -59,11 +63,19 @@ interface CheckoutSummaryProps {
  * page. The amounts come from the server; the card shows only its brand and
  * last four digits. From here the customer goes back to edit, or pays.
  */
-export function CheckoutSummary({ product, onPay }: CheckoutSummaryProps) {
+export function CheckoutSummary({
+  product,
+  onPay,
+  onCheckAgain,
+}: CheckoutSummaryProps) {
   const dispatch = useAppDispatch()
   const checkout = useAppSelector(selectCheckout)
   const card = useAppSelector(selectCard)
   const { status, quote, error } = useAppSelector(selectQuote)
+  const payment = useAppSelector(selectPayment)
+  const inFlight = useAppSelector(selectIsPaymentInFlight)
+  // Once sent, the payment cannot be edited or abandoned from here.
+  const locked = payment.status === 'processing' || inFlight
 
   useEffect(() => {
     void dispatch(loadQuote(product.id, checkout.quantity))
@@ -80,23 +92,55 @@ export function CheckoutSummary({ product, onPay }: CheckoutSummaryProps) {
       open
       title="Resumen de tu compra"
       onClose={() => dispatch(checkoutCancelled())}
+      dismissible={!locked}
       footer={
         <div className="flex flex-col gap-2">
-          <Button
-            size="lg"
-            fullWidth
-            disabled={!ready || !onPay}
-            onClick={onPay}
-          >
-            {ready ? `Pagar ${formatCop(quote.amounts.totalInCents)}` : 'Pagar'}
-          </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            onClick={() => dispatch(detailsEditRequested())}
-          >
-            Editar datos
-          </Button>
+          {payment.status === 'failed' && (
+            <p
+              role="alert"
+              className="text-center text-sm font-medium text-danger"
+            >
+              {payment.error}
+            </p>
+          )}
+          {payment.status === 'stalled' ? (
+            <>
+              <p role="status" className="text-center text-sm text-ink">
+                Tu pago sigue en proceso con la pasarela. Puede tardar unos
+                minutos; no vuelvas a pagar.
+              </p>
+              <Button
+                size="lg"
+                fullWidth
+                disabled={!onCheckAgain}
+                onClick={onCheckAgain}
+              >
+                Consultar de nuevo
+              </Button>
+            </>
+          ) : (
+            <Button
+              size="lg"
+              fullWidth
+              disabled={!ready || !onPay || locked}
+              loading={locked}
+              loadingText="Procesando pago…"
+              onClick={onPay}
+            >
+              {ready
+                ? `Pagar ${formatCop(quote.amounts.totalInCents)}`
+                : 'Pagar'}
+            </Button>
+          )}
+          {!locked && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => dispatch(detailsEditRequested())}
+            >
+              Editar datos
+            </Button>
+          )}
         </div>
       }
     >
@@ -164,18 +208,20 @@ export function CheckoutSummary({ product, onPay }: CheckoutSummaryProps) {
           )}
         </Block>
 
-        <Block title="Pago">
-          <p className="flex flex-wrap items-center gap-2 text-ink">
-            <CardBrandLogo brand={card.brand} />
-            <span className="tabular-nums">•••• {card.lastFour}</span>
-            <span className="text-muted">
-              ·{' '}
-              {card.installments === 1
-                ? '1 cuota'
-                : `${card.installments} cuotas`}
-            </span>
-          </p>
-        </Block>
+        {card.lastFour && (
+          <Block title="Pago">
+            <p className="flex flex-wrap items-center gap-2 text-ink">
+              <CardBrandLogo brand={card.brand} />
+              <span className="tabular-nums">•••• {card.lastFour}</span>
+              <span className="text-muted">
+                ·{' '}
+                {card.installments === 1
+                  ? '1 cuota'
+                  : `${card.installments} cuotas`}
+              </span>
+            </p>
+          </Block>
+        )}
 
         {customer && delivery && (
           <Block title="Entrega">
