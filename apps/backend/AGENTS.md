@@ -128,6 +128,7 @@ src/
 
 - `Dockerfile` (multi-stage) se construye desde la raíz: `docker build -f apps/backend/Dockerfile .`. La imagen final solo lleva `dist/` y las dependencias de producción, así que todo lo que la app use al ejecutarse va en `dependencies`, no en `devDependencies`.
 - `.dockerignore` de la raíz es una lista blanca. Si el build necesita un archivo nuevo fuera de `src/` (otro `tsconfig`, un asset), añádelo ahí.
+- En AWS la imagen corre con el sistema de archivos de solo lectura (`infra/ecs.tf`): la app no debe escribir en disco.
 - La imagen no lleva secretos ni `.env`: la configuración entra por el entorno del contenedor. Las migraciones y el seed se ejecutan con la misma imagen como pasos aparte (ver `README.md`).
 
 ## Tests

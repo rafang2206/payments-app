@@ -59,3 +59,58 @@ variable "db_deletion_protection" {
   type        = bool
   default     = false
 }
+
+# --- API ----------------------------------------------------------------------
+
+variable "api_image_tag" {
+  description = "Tag of the backend image in ECR. scripts/push-api-image.sh sets it in api-image.auto.tfvars."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.api_image_tag == null || can(regex("^[A-Za-z0-9_.-]{1,128}$", var.api_image_tag))
+    error_message = "The image tag may only contain letters, digits, '.', '_' and '-'."
+  }
+}
+
+variable "api_cpu" {
+  description = "CPU units of an API task (256 = 0.25 vCPU)."
+  type        = number
+  default     = 256
+}
+
+variable "api_memory" {
+  description = "Memory of an API task, in MiB."
+  type        = number
+  default     = 512
+}
+
+variable "api_desired_count" {
+  description = "Number of API tasks. Set to 0 to stop the API without destroying anything."
+  type        = number
+  default     = 1
+}
+
+variable "api_cors_origins" {
+  description = "Origins allowed to call the API from a browser. I6 adds the frontend's URL."
+  type        = list(string)
+  default     = ["http://localhost:5173"]
+}
+
+variable "base_fee_in_cents" {
+  description = "Base fee of every purchase, in cents of COP."
+  type        = number
+  default     = 300000
+}
+
+variable "delivery_fee_in_cents" {
+  description = "Delivery fee of every purchase, in cents of COP."
+  type        = number
+  default     = 1000000
+}
+
+variable "log_retention_days" {
+  description = "Days the API logs are kept in CloudWatch."
+  type        = number
+  default     = 7
+}
