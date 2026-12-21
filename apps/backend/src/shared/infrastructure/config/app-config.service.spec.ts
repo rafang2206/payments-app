@@ -18,6 +18,8 @@ describe('AppConfig', () => {
     expect(config.databaseUrl).toBe(validEnv.DATABASE_URL);
     expect(config.reservationTtlMinutes).toBe(15);
     expect(config.corsOrigins).toEqual(['http://localhost:5173']);
+    expect(config.trustProxyHops).toBe(0);
+    expect(config.rateLimitEnabled).toBe(false);
   });
 
   it('detects production', () => {

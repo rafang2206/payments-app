@@ -133,4 +133,6 @@ src/
 ## Estilo
 
 - Prettier con comillas simples y comas finales (`.prettierrc`); lint con `pnpm lint` (oxlint).
-- `src/main.ts` crea la app y escucha en `PORT` (3000 por defecto). `AppController` y `AppService` son ejemplos del generador y se eliminarán.
+- `src/main.ts` crea la app, aplica `configureApp` (`src/shared/infrastructure/http/configure-app.ts`: Helmet, CORS, límite del body, proxy y Swagger) y escucha en `PORT`. Los e2e que necesiten esa configuración llaman también a `configureApp`.
+- `HttpExceptionFilter` (`APP_FILTER`) da a todo error la forma `{ statusCode, code, message }`: los que ya la tienen pasan intactos, los HTTP de Nest o de Express reciben un `code` derivado de su estado y el resto es un 500 genérico cuya traza solo va al log.
+- El rate limiting (`@nestjs/throttler`, `APP_GUARD`) es de 100 peticiones por minuto e IP. Las rutas que bloquean stock o llaman a la pasarela usan `@Throttle(CHECKOUT_RATE_LIMIT)`; el webhook y los health checks, `@SkipThrottle()`. En los tests está desactivado (`RATE_LIMIT_ENABLED=false`), salvo en `test/security.e2e-spec.ts`.

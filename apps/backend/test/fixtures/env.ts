@@ -16,4 +16,7 @@ export const validEnv = {
   DELIVERY_FEE_IN_CENTS: '1000000',
   RESERVATION_TTL_MINUTES: '15',
   CORS_ORIGINS: 'http://localhost:5173',
+  TRUST_PROXY_HOPS: '0',
+  // Tests send many requests from one address; the security e2e turns it on.
+  RATE_LIMIT_ENABLED: 'false',
 } as const satisfies Record<string, string>;
