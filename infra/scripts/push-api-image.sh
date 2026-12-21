@@ -21,15 +21,27 @@ if [[ -n "$(git -C "$root" status --porcelain -- apps/backend pnpm-lock.yaml pac
   tag="${tag}-dirty-$(date +%Y%m%d%H%M%S)"
 fi
 
-if aws ecr describe-images --region "$region" --repository-name "$repository_name" \
-  --image-ids imageTag="$tag" >/dev/null 2>&1; then
-  echo "Image $repository:$tag is already in ECR."
-else
+# What the tag points to in ECR, if it exists: a runnable image has
+# filesystem layers; an attestation pushed by mistake only has in-toto ones.
+manifest="$(aws ecr batch-get-image --region "$region" --repository-name "$repository_name" \
+  --image-ids imageTag="$tag" --query 'images[0].imageManifest' --output text 2>/dev/null || true)"
+
+if [[ -z "$manifest" || "$manifest" == "None" ]]; then
   aws ecr get-login-password --region "$region" |
     docker login --username AWS --password-stdin "${repository%%/*}"
-  docker build --platform linux/arm64 -f "$root/apps/backend/Dockerfile" \
-    -t "$repository:$tag" "$root"
+  # One plain image manifest, without provenance or SBOM attestations: with
+  # Docker's containerd image store, those are pushed as an index whose parts
+  # all take the tag, and ECR's immutable tags refuse the second one.
+  docker build --platform linux/arm64 --provenance=false --sbom=false \
+    -f "$root/apps/backend/Dockerfile" -t "$repository:$tag" "$root"
   docker push "$repository:$tag"
+elif [[ "$manifest" == *"image.rootfs.diff.tar"* || "$manifest" == *"image.layer.v1.tar"* ]]; then
+  echo "Image $repository:$tag is already in ECR."
+else
+  echo "The tag $tag in ECR is not a runnable image." >&2
+  echo "Delete it and run this script again:" >&2
+  echo "  aws ecr batch-delete-image --region $region --repository-name $repository_name --image-ids imageTag=$tag" >&2
+  exit 1
 fi
 
 printf 'api_image_tag = "%s"\n' "$tag" > api-image.auto.tfvars

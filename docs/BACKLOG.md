@@ -510,7 +510,7 @@ Implementación:
 **I5 — API en AWS:** ECS Fargate, App Runner o Lambda, con HTTPS, secretos en SSM Parameter Store o Secrets Manager y la URL pública de Swagger.
 
 Implementación:
-- **ECR:** repositorio `payments-app/backend` con etiquetas inmutables, análisis al subir y una política que guarda las últimas 10 imágenes. `infra/scripts/push-api-image.sh` construye la imagen para ARM64, la etiqueta con el commit y escribe la etiqueta en `api-image.auto.tfvars`. Sin imagen publicada, Terraform se detiene con un mensaje que lo explica.
+- **ECR:** repositorio `payments-app/backend` con etiquetas inmutables, análisis al subir y una política que guarda las últimas 10 imágenes. El script construye con `--provenance=false --sbom=false`: con el almacén de containerd de Docker Desktop, la atestación se subía como parte de un índice, tomaba la etiqueta primero y ECR rechazaba la imagen real (400, porque la etiqueta ya existía). Si una etiqueta no apunta a una imagen ejecutable, el script se detiene e indica cómo borrarla. `infra/scripts/push-api-image.sh` construye la imagen para ARM64, la etiqueta con el commit y escribe la etiqueta en `api-image.auto.tfvars`. Sin imagen publicada, Terraform se detiene con un mensaje que lo explica.
 - **ECS Fargate:**
   - Una tarea ARM64 de 0,25 vCPU y 512 MiB en las subredes públicas, con IP pública y sin NAT. Su grupo de seguridad solo admite al balanceador.
   - Sistema de archivos de solo lectura, usuario `node`, sin rol de tarea, y `circuit breaker` con rollback.
