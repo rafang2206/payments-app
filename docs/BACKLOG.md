@@ -88,8 +88,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | I3 | Dockerfile del backend | B14 | ✅ Hecho |
 | I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ✅ Hecho |
 | I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ✅ Hecho |
-| I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | 🟦 En progreso |
-| I7 | README final y colección de Postman | I5, I6, B15, F12 | ⬜ Pendiente |
+| I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ✅ Hecho |
+| I7 | README final y colección de Postman | I5, I6, B15, F12 | 🟦 En progreso |
 
 ---
 
@@ -546,6 +546,20 @@ Implementación:
   - En Chrome, el frontend construido contra la API desplegada y servido con la misma CSP completó catálogo, formulario, tokenización con la tarjeta de prueba de sandbox y cotización, sin ninguna violación de CSP en la consola.
 
 **I7 — README final:** arquitectura, modelo de datos, URL pública de Swagger y colección de Postman en `docs/`, resultados de cobertura de ambas apps, URLs desplegadas, decisiones técnicas y uso de IA.
+
+Implementación:
+- **README de la raíz** reescrito con:
+  - URLs desplegadas (app, API y Swagger), tarjetas de prueba y flujo.
+  - Diagrama de arquitectura en AWS (Mermaid) y resumen de la arquitectura hexagonal con ROP y del frontend.
+  - Modelo de datos y tabla de la API.
+  - Cobertura de ambas apps, seguridad alineada con OWASP, decisiones técnicas, uso de IA, puesta en marcha local y despliegue.
+- El **modelo de datos** pasa al README de la raíz, que es donde lo pide la prueba, con las columnas que faltaban: `status_message` y `payment_requested_at`. El README del backend enlaza a él.
+- **Colección de Postman** en `docs/postman_collection.json` (v2.1) con 20 peticiones en cinco carpetas, en orden de uso.
+  - Sus scripts guardan en variables los ids y los tokens de los términos de pago.
+  - Incluye casos de error: id inválido, producto inexistente, stock insuficiente, campos desconocidos y webhook sin firma.
+  - `baseUrl` apunta a la API desplegada.
+  - Las peticiones que no crean datos se ejecutaron contra la API desplegada y respondieron lo esperado.
+- Se quitó del README del frontend una nota obsoleta de las primeras tareas.
 
 ---
 

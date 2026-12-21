@@ -101,75 +101,7 @@ No hay endpoints para crear ni editar productos: el catálogo se carga con el se
 
 ## Modelo de datos
 
-```mermaid
-erDiagram
-    products ||--o{ stock_reservations : "reserva unidades"
-    products ||--o{ transactions : "se compra en"
-    customers ||--o{ transactions : "hace"
-    transactions ||--o| stock_reservations : "aparta stock con"
-    transactions ||--o| deliveries : "se envía con"
-
-    products {
-        uuid id PK
-        varchar name
-        varchar description
-        bigint price_in_cents "mayor que 0"
-        integer stock "unidades físicas"
-        integer reserved_stock "0 <= reserved_stock <= stock"
-        varchar image_url
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    stock_reservations {
-        uuid id PK
-        uuid product_id FK
-        uuid transaction_id FK "único"
-        integer quantity "mayor que 0"
-        enum status "ACTIVE, CONSUMED, RELEASED"
-        timestamptz expires_at
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    customers {
-        uuid id PK
-        varchar full_name
-        varchar email "único, en minúsculas"
-        varchar phone
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    transactions {
-        uuid id PK
-        varchar reference "único"
-        enum status "PENDING, APPROVED, DECLINED, ERROR, VOIDED"
-        integer quantity "mayor que 0"
-        bigint product_amount_in_cents
-        bigint base_fee_in_cents
-        bigint delivery_fee_in_cents
-        bigint total_in_cents "suma de los tres anteriores"
-        varchar external_id "id de la pasarela, único, nulo hasta enviar el pago"
-        uuid customer_id FK
-        uuid product_id FK
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    deliveries {
-        uuid id PK
-        uuid transaction_id FK "único"
-        varchar address
-        varchar city
-        varchar region
-        varchar postal_code "opcional"
-        enum status "PENDING, ASSIGNED, CANCELLED"
-        timestamptz created_at
-        timestamptz updated_at
-    }
-```
-
-- **Stock:** lo que se puede vender es `stock - reserved_stock`. Al crear una transacción se reservan unidades (`reserved_stock` sube y el `stock` no cambia). Si el pago se aprueba, bajan los dos; si falla o la reserva vence, solo baja `reserved_stock`.
-- **Montos:** en centavos de COP, como `bigint` para que ningún total se desborde. La base de datos comprueba que el total sea la suma del monto del producto y las tarifas.
-- **Tarjeta:** ninguna tabla guarda el número, el CVC, el titular, el vencimiento ni el token.
-- **Integridad:** cada restricción tiene nombre (`products_reserved_stock_within_stock`, `transactions_total_is_sum`, …), y las claves foráneas usan `ON DELETE RESTRICT` para que no se pueda borrar nada de lo que dependa una compra.
+El diagrama entidad-relación y las reglas de stock, montos e integridad están en el [README de la raíz](../../README.md#modelo-de-datos).
 
 ## Scripts
 
