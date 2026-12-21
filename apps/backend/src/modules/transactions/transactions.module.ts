@@ -12,12 +12,15 @@ import { PaymentGatewayModule } from '../payment-gateway/payment-gateway.module'
 import { PRODUCT_REPOSITORY } from '../products/domain/product.repository';
 import { ProductsModule } from '../products/products.module';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case';
+import { ExpireReservationsUseCase } from './application/expire-reservations.use-case';
+import { GetTransactionUseCase } from './application/get-transaction.use-case';
 import { FinalizeTransactionUseCase } from './application/finalize-transaction.use-case';
 import { PayTransactionUseCase } from './application/pay-transaction.use-case';
 import { CHECKOUT_SETTINGS, CheckoutSettings } from './domain/checkout';
 import { PAYMENT_POLLING, PaymentPolling } from './domain/payment';
 import { TRANSACTION_REPOSITORY } from './domain/transaction.repository';
 import { TransactionsController } from './infrastructure/http/transactions.controller';
+import { ReservationExpiryJob } from './infrastructure/jobs/reservation-expiry.job';
 import { TransactionOrmEntity } from './infrastructure/persistence/transaction.orm-entity';
 import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeorm-transaction.repository';
 
@@ -54,6 +57,15 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
       useValue: { attempts: 5, intervalMs: 1500 } satisfies PaymentPolling,
     },
     provideUseCase(FinalizeTransactionUseCase, [TRANSACTION_REPOSITORY]),
+    provideUseCase(ExpireReservationsUseCase, [TRANSACTION_REPOSITORY, CLOCK]),
+    provideUseCase(GetTransactionUseCase, [
+      TRANSACTION_REPOSITORY,
+      PAYMENT_GATEWAY,
+      CLOCK,
+      FinalizeTransactionUseCase,
+      ExpireReservationsUseCase,
+    ]),
+    ReservationExpiryJob,
     provideUseCase(PayTransactionUseCase, [
       TRANSACTION_REPOSITORY,
       CUSTOMER_REPOSITORY,

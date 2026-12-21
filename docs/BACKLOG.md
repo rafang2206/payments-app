@@ -55,8 +55,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 |---|---|---|---|
 | B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ✅ Hecho |
 | B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ✅ Hecho |
-| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | 🟦 En progreso |
-| B12 | `GET /transactions/:id` con sincronización del estado | B11 | ⬜ Pendiente |
+| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ✅ Hecho |
+| B12 | `GET /transactions/:id` con sincronización del estado | B11 | 🟦 En progreso |
 | B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ⬜ Pendiente |
 | B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ⬜ Pendiente |
 
@@ -292,6 +292,13 @@ Implementación:
 - Si nunca se envió a la pasarela y la reserva venció, libera la reserva y marca la transacción como fallida.
 - Una tarea programada (`@nestjs/schedule`) aplica esa misma liberación a todas las reservas vencidas, para que las unidades vuelvan a estar disponibles aunque nadie consulte la transacción.
 - Sirve para que el frontend retome el flujo tras recargar.
+
+Implementación:
+- `GET /transactions/:id` devuelve la misma forma que `POST /transactions`, más `statusMessage` y `updatedAt`. Una compra final se devuelve tal cual, sin llamar a la pasarela.
+- Si está `PENDING` con id externo, lee el estado de la pasarela y lo aplica con `FinalizeTransactionUseCase` (B11). Si la pasarela no responde, devuelve lo guardado y la siguiente consulta lo reintenta.
+- Si nunca se pidió el pago y la reserva venció, `ExpireReservationsUseCase` la marca `ERROR` con un mensaje que lo explica, libera las unidades y cancela la entrega. Una compra con `payment_requested_at` nunca se vence, porque el pago pudo crearse.
+- `ReservationExpiryJob` (`@nestjs/schedule`) aplica lo mismo cada minuto, a un máximo de 100 compras por ejecución, sin solaparse.
+- Limitación: una compra cuyo envío agotó el tiempo queda `PENDING` sin id externo; solo el webhook (B13), que trae la referencia, puede resolverla.
 
 **B13 — Webhook (opcional)**
 - `POST /webhooks/payments` valida el checksum del evento con el secreto de eventos.

@@ -323,3 +323,55 @@ describe('TypeOrmTransactionRepository, finalize', () => {
     );
   });
 });
+
+describe('TypeOrmTransactionRepository, expiry', () => {
+  it('skips a requested payment when finalizing only unsent ones', async () => {
+    for (const sent of [
+      { paymentRequestedAt: new Date() },
+      { externalId: 'ext-1' },
+    ]) {
+      const manager = {
+        findOne: jest
+          .fn()
+          .mockResolvedValue(
+            TransactionMapper.toPersistence(
+              Transaction.restore(transactionProps(sent)),
+            ),
+          ),
+        update: jest.fn(),
+      };
+      const repository = new TypeOrmTransactionRepository({
+        transaction: (work: (m: EntityManager) => Promise<unknown>) =>
+          work(manager as unknown as EntityManager),
+      } as unknown as DataSource);
+
+      await expect(
+        repository.finalize('x', settlementFor('ERROR'), null, {
+          onlyIfUnsent: true,
+        }),
+      ).resolves.toEqual(ok('skipped'));
+      expect(manager.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it('finds unsent purchases whose active reservation expired', async () => {
+    const query = jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
+    const repository = new TypeOrmTransactionRepository({
+      query,
+    } as unknown as DataSource);
+    const now = new Date('2026-01-15T10:30:00.000Z');
+
+    await expect(repository.findExpiredUnsent(now, 50)).resolves.toEqual(
+      ok(['a', 'b']),
+    );
+    const [sql, parameters] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain('t.payment_requested_at IS NULL');
+    expect(sql).toContain('r.expires_at <= $3');
+    expect(parameters).toEqual(['PENDING', 'ACTIVE', now, 50]);
+
+    query.mockRejectedValue(new Error('down'));
+    await expect(repository.findExpiredUnsent(now, 50)).resolves.toEqual(
+      fail(new UnexpectedError()),
+    );
+  });
+});

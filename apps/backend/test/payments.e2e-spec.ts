@@ -12,7 +12,7 @@ import { ProductMapper } from '../src/modules/products/infrastructure/persistenc
 import { DELAY } from '../src/shared/domain/delay';
 import { truncateAll } from './fixtures/database';
 import { customerProps, IDS, productProps } from './fixtures/entities';
-import { validEnv } from './fixtures/env';
+import { FakeGateway } from './fixtures/fake-gateway';
 import { jsonResponse } from './fixtures/payment-gateway';
 
 const CARD_TOKEN = 'tok_test_e2e_4242';
@@ -22,48 +22,6 @@ const payment = {
   acceptanceToken: 'jwt-acceptance',
   personalDataAuthToken: 'jwt-personal-data',
 };
-
-type Answer = Response | { reject: unknown };
-
-/**
- * Stands in for the gateway's HTTP API: every request goes through the real
- * adapter, and the answers are queued per endpoint.
- */
-class FakeGateway {
-  readonly created: Record<string, unknown>[] = [];
-  private readonly creates: Answer[] = [];
-  private readonly reads: Answer[] = [];
-
-  answerCreate(...answers: Answer[]) {
-    this.creates.push(...answers);
-  }
-
-  answerReads(...answers: Answer[]) {
-    this.reads.push(...answers);
-  }
-
-  reset() {
-    this.created.length = 0;
-    this.creates.length = 0;
-    this.reads.length = 0;
-  }
-
-  readonly fetch = (input: string | URL | Request, init?: RequestInit) => {
-    const url = input as string;
-    expect(url.startsWith(validEnv.PAYMENT_API_URL)).toBe(true);
-    const queue = init?.method === 'POST' ? this.creates : this.reads;
-    if (init?.method === 'POST') {
-      this.created.push(
-        JSON.parse(init.body as string) as Record<string, unknown>,
-      );
-    }
-    const answer =
-      queue.shift() ?? jsonResponse(500, { error: { type: 'NO_ANSWER' } });
-    return 'reject' in answer
-      ? Promise.reject(answer.reject)
-      : Promise.resolve(answer);
-  };
-}
 
 const gatewayTransaction = (status: string, reference = 'any') =>
   jsonResponse(status === 'PENDING' ? 201 : 200, {

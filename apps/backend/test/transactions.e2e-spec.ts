@@ -85,6 +85,7 @@ describe('Transactions (e2e)', () => {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         reference: expect.stringMatching(/^TX-[0-9A-F]{32}$/),
         status: 'PENDING',
+        statusMessage: null,
         productId: IDS.product,
         customerId: IDS.customer,
         quantity: 2,
@@ -103,6 +104,7 @@ describe('Transactions (e2e)', () => {
           editable: true,
         }),
         createdAt: expect.any(String),
+        updatedAt: expect.any(String),
       });
       const ttl =
         Date.parse(created.reservationExpiresAt) -

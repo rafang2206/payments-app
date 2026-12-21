@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -17,6 +18,8 @@ import { RuntimeModule } from './shared/infrastructure/runtime/runtime.module';
     AppConfigModule,
     DatabaseModule,
     RuntimeModule,
+    // Runs the release of expired reservations (ReservationExpiryJob).
+    ScheduleModule.forRoot(),
     ProductsModule,
     CustomersModule,
     TransactionsModule,
