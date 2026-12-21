@@ -65,8 +65,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
 | F3 | Layout mobile-first, design tokens y componentes base | F1 | ✅ Hecho |
-| F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | 🟦 En progreso |
-| F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ⬜ Pendiente |
+| F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ✅ Hecho |
+| F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | 🟦 En progreso |
 | F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ⬜ Pendiente |
 | F7 | Pantalla 3: resumen en backdrop | F5 | ⬜ Pendiente |
 | F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ⬜ Pendiente |
@@ -357,6 +357,15 @@ Implementación:
 - Fecha de vencimiento (no vencida), CVC, nombre del titular y cuotas.
 - Datos del cliente y de la entrega: nombre, email, teléfono, dirección, ciudad y región.
 - Errores por campo; el botón de continuar está deshabilitado mientras el formulario no sea válido.
+
+Implementación:
+- `CheckoutDetailsModal` se abre con el paso `details` sobre la pantalla de producto, con el producto y la cantidad arriba, y tres secciones: tarjeta, tus datos y entrega.
+- Tarjeta (`src/shared/lib/card.ts`): solo VISA (13, 16 o 19 dígitos) y Mastercard (51-55 y 2221-2720, 16 dígitos), con Luhn; el número se agrupa de 4 en 4 y muestra el logo de la marca. Vencimiento `MM/AA` válido hasta el último día del mes y como mucho 20 años adelante, CVC de 3 dígitos, titular con letras (5 a 60 caracteres) y de 1 a 36 cuotas.
+- Cliente y entrega (`detailsForm.ts`) con los mismos límites que el backend; el código postal es opcional.
+- Los errores aparecen al salir de cada campo, y «Continuar» está deshabilitado hasta que todo es válido. Los campos tienen `autocomplete` e `inputMode` para el autocompletado y el teclado del teléfono.
+- Al continuar, el cliente y la entrega pasan al store (y a `localStorage`) y el flujo va a `summary`; los datos de la tarjeta nunca salen del estado local del formulario. Al recargar, el modal se reabre con el cliente y la entrega, pero la tarjeta vacía. Un checkout restaurado cuyo producto ya no existe se cierra.
+- La tokenización (F6) se intercalará al continuar.
+- Verificado en el navegador a 375 × 667 y 1280 × 800 con la tarjeta pública de prueba de VISA.
 
 **F6 — Tokenización**
 - Se obtienen los tokens de aceptación del comercio y se muestran los enlaces a sus términos para que el usuario los acepte.

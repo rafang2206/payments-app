@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { InputHTMLAttributes, ReactNode } from 'react'
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react'
 import { cn } from '#/shared/lib/cn'
 
 export interface InputProps extends Omit<
@@ -13,6 +13,7 @@ export interface InputProps extends Omit<
   hint?: string
   /** Content inside the field's right edge, such as a card brand logo. */
   trailing?: ReactNode
+  ref?: Ref<HTMLInputElement>
 }
 
 /**

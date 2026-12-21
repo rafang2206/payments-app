@@ -1,8 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { checkoutReset } from '../checkout/checkoutSlice'
+import type { CardBrand } from '#/shared/lib/card'
 
-export type CardBrand = 'VISA' | 'MASTERCARD'
+export type { CardBrand }
 
 /**
  * The tokenized card. This slice lives ONLY in memory: it is excluded from

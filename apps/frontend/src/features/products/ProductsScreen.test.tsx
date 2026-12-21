@@ -5,6 +5,7 @@ import { renderWithStore } from '../../../test/fixtures/render'
 import { aProduct } from '../../../test/fixtures/state'
 import { ProductsScreen } from './ProductsScreen'
 import { PRODUCTS_LOAD_ERROR } from './productsThunks'
+import { initialCheckoutState } from '#/features/checkout/checkoutSlice'
 
 const catalog = [
   aProduct(),
@@ -54,6 +55,41 @@ describe('ProductsScreen', () => {
       productId: 'prod-1',
       quantity: 1,
     })
+  })
+
+  it('opens the details modal for the chosen product', async () => {
+    mockFetch({ body: catalog })
+    renderWithStore(<ProductsScreen />)
+    const card = await screen.findByRole('article', {
+      name: 'Wireless headphones',
+    })
+
+    await userEvent.click(
+      within(card).getByRole('button', {
+        name: 'Pagar con tarjeta de crédito',
+      }),
+    )
+
+    expect(
+      screen.getByRole('dialog', { name: 'Datos de pago y entrega' }),
+    ).toHaveTextContent('Wireless headphones')
+  })
+
+  it('closes a restored checkout whose product is gone', async () => {
+    mockFetch({ body: catalog })
+    const { store } = renderWithStore(<ProductsScreen />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'details',
+        productId: 'prod-gone',
+      },
+    })
+
+    expect(
+      await screen.findByRole('article', { name: 'Wireless headphones' }),
+    ).toBeInTheDocument()
+    expect(store.getState().checkout.step).toBe('product')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows the error and retries', async () => {
