@@ -27,6 +27,8 @@ Copia la plantilla y rellena los valores. La app valida las variables al arranca
 | `DELIVERY_FEE_IN_CENTS` | Sí | Tarifa de envío, en centavos de COP |
 | `RESERVATION_TTL_MINUTES` | No (`15`) | Minutos que dura una reserva de stock sin pago enviado |
 | `CORS_ORIGINS` | No (`http://localhost:5173`) | Orígenes permitidos, separados por comas |
+| `TRUST_PROXY_HOPS` | No (`0`) | Proxies delante de la API; `1` detrás de un balanceador, para que el rate limiting vea la IP del cliente |
+| `RATE_LIMIT_ENABLED` | No (`true`) | Activa el rate limiting por IP |
 
 ## Base de datos
 
@@ -48,12 +50,16 @@ Carga el catálogo de productos ficticios. Se puede repetir: actualiza los texto
 
 ## Endpoints
 
-Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde `code` es un identificador estable (`PRODUCT_NOT_FOUND`). Una tarea programada libera cada minuto las reservas vencidas de compras que nunca se enviaron a la pasarela.
+La documentación OpenAPI está en `/docs` (Swagger UI) y `/docs-json`.
+
+Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde `code` es un identificador estable (`PRODUCT_NOT_FOUND`), nunca con una traza. Las rutas desconocidas responden 404 `NOT_FOUND`, un JSON mal formado 400 `BAD_REQUEST` y un body de más de 10 kB 413 `PAYLOAD_TOO_LARGE`. Una tarea programada libera cada minuto las reservas vencidas de compras que nunca se enviaron a la pasarela.
 
 Una petición que no cumple su esquema responde 400 `INVALID_REQUEST` y añade `errors: [{ field, message }]`. Los campos desconocidos se rechazan. Los montos están en centavos de COP.
 
 | Método y ruta | Respuesta | Errores |
 |---|---|---|
+| `GET /health` | Liveness: `{ status: 'ok' }` sin tocar la base de datos | — |
+| `GET /ready` | Readiness: comprueba la base de datos. Tras `SIGTERM` responde 503 durante 2 s, para que el balanceador deje de enviar tráfico | 503 |
 | `GET /products` | Catálogo ordenado por nombre, con `stock`, `reservedStock` y `availableStock` | — |
 | `GET /products/:id` | Un producto | 400 `INVALID_PRODUCT_ID` si el id no es un UUID, 404 `PRODUCT_NOT_FOUND` |
 | `GET /products/:id/stock` | Solo `productId`, `stock`, `reservedStock` y `availableStock`, para refrescar el stock | Los mismos |
@@ -81,6 +87,14 @@ No hay endpoints para crear ni editar productos: el catálogo se carga con el se
   "imageUrl": "/products/wireless-headphones.webp"
 }
 ```
+
+### Seguridad
+
+- **Helmet:** cabeceras de seguridad (CSP, HSTS, `nosniff`, `frame-ancestors`), sin `X-Powered-By`.
+- **CORS:** solo los orígenes de `CORS_ORIGINS`, con los métodos `GET`, `POST` y `PATCH`.
+- **Rate limiting** por IP (`@nestjs/throttler`): 100 peticiones por minuto en general, y 10 por minuto para `POST /transactions` y `POST /transactions/:id/payment`, porque cada compra bloquea stock y cada pago llama a la pasarela. Al pasarse responde 429 `TOO_MANY_REQUESTS` con `Retry-After`. No se limitan el webhook, que ya protege el checksum, ni los health checks. Los contadores viven en memoria: con más de una instancia harían falta en Redis.
+- **Body** JSON de 10 kB como máximo.
+- **Logs** en JSON en producción. Ni las peticiones ni las cabeceras se registran, y los errores inesperados se registran con su traza solo en el servidor.
 
 ## Modelo de datos
 

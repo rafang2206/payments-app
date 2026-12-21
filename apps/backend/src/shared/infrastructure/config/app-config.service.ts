@@ -67,6 +67,14 @@ export class AppConfig {
     return this.config.get('RESERVATION_TTL_MINUTES', { infer: true });
   }
 
+  get trustProxyHops(): number {
+    return this.config.get('TRUST_PROXY_HOPS', { infer: true });
+  }
+
+  get rateLimitEnabled(): boolean {
+    return this.config.get('RATE_LIMIT_ENABLED', { infer: true });
+  }
+
   get corsOrigins(): string[] {
     return this.config.get('CORS_ORIGINS', { infer: true });
   }

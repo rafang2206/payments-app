@@ -8,6 +8,7 @@ import {
   Logger,
   Post,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { unwrapOrThrow } from '../../../../shared/infrastructure/http/domain-error.mapper';
 import {
   PAYMENT_EVENT_VERIFIER,
@@ -18,8 +19,11 @@ import { HandlePaymentEventUseCase } from '../../application/handle-payment-even
 /**
  * Receives the gateway's events. Any answer other than 200 makes the gateway
  * retry, so a verified event is always acknowledged, even when it changes
- * nothing; a body that fails verification answers 400.
+ * nothing; a body that fails verification answers 400. Not rate limited:
+ * the gateway sends from few addresses, and the checksum already rejects
+ * forged events.
  */
+@SkipThrottle()
 @Controller('webhooks')
 export class PaymentEventsController {
   private readonly logger = new Logger(PaymentEventsController.name);

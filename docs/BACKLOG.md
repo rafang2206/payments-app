@@ -57,8 +57,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ✅ Hecho |
 | B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ✅ Hecho |
 | B12 | `GET /transactions/:id` con sincronización del estado | B11 | ✅ Hecho |
-| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | 🟦 En progreso |
-| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ⬜ Pendiente |
+| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ✅ Hecho |
+| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | 🟦 En progreso |
 
 ### Fase 3 — Frontend del checkout
 
@@ -317,6 +317,15 @@ Implementación:
 - Filtro de excepciones que traduce los errores de dominio a códigos HTTP (400, 404, 409, 422, 502) sin exponer trazas.
 - Helmet, CORS restringido al dominio del front, rate limiting, límite de tamaño del body y logs sin datos sensibles.
 - `GET /health` para el balanceador o el servicio de despliegue.
+
+Implementación:
+- `configureApp` aplica Helmet, CORS con los métodos y orígenes permitidos, un body de 10 kB como máximo, `trust proxy` (`TRUST_PROXY_HOPS`) y Swagger en `/docs` y `/docs-json`. Swagger documenta las rutas y los esquemas de Zod sin decoradores extra.
+- `HttpExceptionFilter` unifica los errores en `{ statusCode, code, message }`, incluidos los 404 de rutas, los JSON mal formados, el 413 y el 429, y nunca devuelve trazas.
+- Rate limiting por IP: 100 peticiones por minuto, 10 para crear y pagar compras (mitiga el bloqueo de stock sin autenticación) y sin límite para el webhook y los health checks.
+- `GET /health` (liveness, sin base de datos) y `GET /ready` (readiness con ping a PostgreSQL), con `@nestjs/terminus`. Tras `SIGTERM`, `/ready` responde 503 durante 2 s antes de cerrar.
+- `main.ts`: logs en JSON en producción, `enableShutdownHooks` y `keepAliveTimeout` de 65 s, más largo que el del balanceador de AWS.
+- Se eliminaron `AppController` y `AppService`, ejemplos del generador.
+- Verificado con el build de producción: cabeceras, 429 con `Retry-After`, Swagger UI sin errores de CSP y apagado limpio.
 
 ### Fase 3
 
