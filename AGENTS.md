@@ -10,6 +10,7 @@ Checkout de un producto pagado con tarjeta de crédito a través de una pasarela
 |---|---|
 | `apps/backend` | API REST en NestJS con arquitectura hexagonal y ROP. Ver `apps/backend/AGENTS.md`. |
 | `apps/frontend` | SPA en React con Redux Toolkit. Ver `apps/frontend/AGENTS.md`. |
+| `infra` | Infraestructura en AWS con Terraform. Ver `infra/README.md`. |
 | `docs/BACKLOG.md` | Backlog por fases, tareas, criterios de aceptación y decisiones de diseño. |
 
 El gestor de paquetes es **pnpm**.
