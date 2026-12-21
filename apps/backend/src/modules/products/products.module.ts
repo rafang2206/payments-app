@@ -22,5 +22,6 @@ import { provideUseCase } from '../../shared/infrastructure/provide-use-case';
     provideUseCase(GetProductUseCase, [PRODUCT_REPOSITORY]),
     provideUseCase(GetProductStockUseCase, [PRODUCT_REPOSITORY]),
   ],
+  exports: [PRODUCT_REPOSITORY],
 })
 export class ProductsModule {}

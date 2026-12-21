@@ -47,13 +47,13 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ✅ Hecho |
 | B6 | Endpoints de productos y stock | B5 | ✅ Hecho |
 | B7 | Endpoints de clientes y entregas | B5 | ✅ Hecho |
-| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | 🟦 En progreso |
+| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ✅ Hecho |
 
 ### Fase 2 — Flujo de pago en el backend
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ⬜ Pendiente |
+| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | 🟦 En progreso |
 | B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ⬜ Pendiente |
 | B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ⬜ Pendiente |
 | B12 | `GET /transactions/:id` con sincronización del estado | B11 | ⬜ Pendiente |
@@ -250,6 +250,13 @@ Implementación:
 - Calcula el total en el servidor (precio × cantidad + tarifa base + tarifa de envío).
 - Guarda la transacción con una referencia única y crea la entrega en `PENDING`.
 - Devuelve 201 con el id, la referencia y el desglose de montos.
+
+Implementación:
+- `Transaction.open` calcula los montos en el dominio; las tarifas y la duración de la reserva llegan al caso de uso como `CheckoutSettings`, desde la configuración.
+- La reserva es un único `UPDATE products SET reserved_stock = reserved_stock + :cantidad WHERE id = :id AND stock - reserved_stock >= :cantidad`, dentro de la misma transacción de base de datos que inserta la transacción, la reserva y la entrega. Si no actualiza ninguna fila, no se guarda nada y responde 409 `INSUFFICIENT_STOCK`. El e2e lanza 8 compras simultáneas sobre 5 unidades: 5 responden 201, 3 responden 409 y `stock` no cambia.
+- La referencia es `TX-` más un UUID sin guiones, para que no se repita en una cuenta de sandbox compartida.
+- Máximo 10 unidades por compra. El body rechaza montos, estado o referencia (`z.strictObject`).
+- Riesgo pendiente: sin autenticación, cualquiera puede abrir compras y bloquear stock hasta que venzan las reservas. Lo mitigan la liberación de reservas vencidas y el rate limiting (B14).
 
 **B10 — Procesar el pago**
 - `POST /transactions/:id/payment` recibe el token de la tarjeta, las cuotas y los tokens de aceptación.

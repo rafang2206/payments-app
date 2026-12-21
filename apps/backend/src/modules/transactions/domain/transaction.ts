@@ -17,6 +17,12 @@ export const TransactionStatus = {
 export type TransactionStatus =
   (typeof TransactionStatus)[keyof typeof TransactionStatus];
 
+/** Fees added to every purchase, in cents of COP. */
+export interface CheckoutFees {
+  baseFeeInCents: number;
+  deliveryFeeInCents: number;
+}
+
 export interface TransactionProps {
   id: string;
   /** Unique reference sent to the payment gateway. */
@@ -94,6 +100,39 @@ export class Transaction {
           )
         : ok(new Transaction({ ...props, reference })),
     );
+  }
+
+  /**
+   * Opens a `PENDING` purchase, computing the amounts on the server: unit
+   * price × quantity, plus the base and delivery fees.
+   */
+  static open(props: {
+    id: string;
+    reference: string;
+    quantity: number;
+    unitPriceInCents: number;
+    fees: CheckoutFees;
+    customerId: string;
+    productId: string;
+    now: Date;
+  }): Result<Transaction, ValidationError> {
+    const productAmountInCents = props.unitPriceInCents * props.quantity;
+    const { baseFeeInCents, deliveryFeeInCents } = props.fees;
+    return Transaction.create({
+      id: props.id,
+      reference: props.reference,
+      status: TransactionStatus.Pending,
+      quantity: props.quantity,
+      productAmountInCents,
+      baseFeeInCents,
+      deliveryFeeInCents,
+      totalInCents: productAmountInCents + baseFeeInCents + deliveryFeeInCents,
+      externalId: null,
+      customerId: props.customerId,
+      productId: props.productId,
+      createdAt: props.now,
+      updatedAt: props.now,
+    });
   }
 
   /** Rebuilds a transaction that was already valid when it was stored. */

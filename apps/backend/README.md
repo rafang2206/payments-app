@@ -58,6 +58,7 @@ Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde
 | `POST /customers` | Crea el cliente (201) o, si el email ya existe, actualiza su nombre y teléfono y conserva su id (200). Body: `fullName`, `email`, `phone` | 400 `INVALID_REQUEST` |
 | `GET /customers/:id` | Un cliente | 400 `INVALID_CUSTOMER_ID`, 404 `CUSTOMER_NOT_FOUND` |
 | `GET /deliveries/:id` | Una entrega, con `editable` | 400 `INVALID_DELIVERY_ID`, 404 `DELIVERY_NOT_FOUND` |
+| `POST /transactions` | Abre una compra `PENDING`: calcula los montos en el servidor, reserva las unidades (sin tocar `stock`) y crea la entrega. Body: `productId`, `customerId`, `quantity` (1-10) y `delivery` (`address`, `city`, `region`, `postalCode` opcional). Devuelve 201 con la referencia, el desglose `amounts`, `reservationExpiresAt` y la entrega | 400 `INVALID_REQUEST`, 404 `PRODUCT_NOT_FOUND` / `CUSTOMER_NOT_FOUND`, 409 `INSUFFICIENT_STOCK` |
 | `PATCH /deliveries/:id` | Corrige la dirección mientras la transacción siga `PENDING`. Body: cualquier subconjunto de `address`, `city`, `region` y `postalCode` (`null` lo quita) | 400 `INVALID_REQUEST`, 404, 409 `DELIVERY_NOT_EDITABLE` |
 
 No hay endpoints para crear ni editar productos: el catálogo se carga con el seed.
