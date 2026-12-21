@@ -12,7 +12,7 @@ export const aProduct = (overrides: Partial<Product> = {}): Product => ({
   description: 'Over-ear, noise cancelling.',
   priceInCents: 25_000_000,
   availableStock: 5,
-  imageUrl: '/images/headphones.webp',
+  imageUrl: '/products/wireless-headphones.webp',
   ...overrides,
 })
 

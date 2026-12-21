@@ -64,8 +64,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| F3 | Layout mobile-first, design tokens y componentes base | F1 | 🟦 En progreso |
-| F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ⬜ Pendiente |
+| F3 | Layout mobile-first, design tokens y componentes base | F1 | ✅ Hecho |
+| F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | 🟦 En progreso |
 | F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ⬜ Pendiente |
 | F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ⬜ Pendiente |
 | F7 | Pantalla 3: resumen en backdrop | F5 | ⬜ Pendiente |
@@ -344,6 +344,13 @@ Implementación:
 - Lista los productos del seed y muestra la imagen, el nombre, la descripción, el precio en COP y las unidades disponibles (`availableStock`).
 - Botón «Pagar con tarjeta de crédito» que abre el modal; deshabilitado si no hay unidades disponibles.
 - Estados de carga y de error.
+
+Implementación:
+- `ProductsScreen` (ruta `/`) carga el catálogo al entrar, siempre fresco porque el stock pudo cambiar. Mientras carga anuncia «Cargando productos» y muestra tarjetas esqueleto; si ya tenía productos, los muestra mientras los refresca. Un fallo muestra un aviso con «Reintentar» y distingue la falta de conexión; un catálogo vacío lo dice.
+- `ProductCard`: imagen WebP de 800 × 800 con `loading="lazy"` (4:3 en móvil para que el botón quepa en pantalla, cuadrada desde `sm`), nombre, descripción, precio en COP y `StockBadge` (disponibles, últimas unidades a partir de 3 o agotado). Sin unidades, el botón se deshabilita.
+- «Pagar con tarjeta de crédito» despacha `checkoutStarted` con cantidad 1 y lleva el flujo al paso `details`, donde F5 abre el modal.
+- Capa HTTP: `apiRequest` y `ApiError` (`src/shared/lib/http.ts`), `fetchProducts` valida la respuesta y el thunk `loadProducts` no lanza una segunda carga mientras otra está en curso. `formatCop` formatea los centavos.
+- Verificado en el navegador contra la API real con el seed, a 375 × 667 y 1280 × 800.
 
 **F5 — Modal de tarjeta y entrega**
 - Número de tarjeta con validación Luhn, formato por grupos y logo de VISA o Mastercard según el número.

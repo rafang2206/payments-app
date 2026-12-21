@@ -1,0 +1,85 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { mockFetch } from '../../../test/fixtures/fetch'
+import { renderWithStore } from '../../../test/fixtures/render'
+import { aProduct } from '../../../test/fixtures/state'
+import { ProductsScreen } from './ProductsScreen'
+import { PRODUCTS_LOAD_ERROR } from './productsThunks'
+
+const catalog = [
+  aProduct(),
+  aProduct({ id: 'prod-2', name: 'Desk lamp', availableStock: 0 }),
+]
+
+describe('ProductsScreen', () => {
+  it('announces the load, then lists the catalog', async () => {
+    mockFetch({ body: catalog })
+    renderWithStore(<ProductsScreen />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando productos')
+    expect(
+      await screen.findByRole('article', { name: 'Wireless headphones' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('article', { name: 'Desk lamp' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('refreshes a catalog it already had, showing it meanwhile', async () => {
+    mockFetch({ body: [aProduct({ availableStock: 2 })] })
+    renderWithStore(<ProductsScreen />, {
+      products: { items: [aProduct()], status: 'succeeded', error: null },
+    })
+
+    expect(screen.getByText('5 disponibles')).toBeInTheDocument()
+    expect(await screen.findByText('Últimas 2 unidades')).toBeInTheDocument()
+  })
+
+  it('opens the checkout of the chosen product', async () => {
+    mockFetch({ body: catalog })
+    const { store } = renderWithStore(<ProductsScreen />)
+    const card = await screen.findByRole('article', {
+      name: 'Wireless headphones',
+    })
+
+    await userEvent.click(
+      within(card).getByRole('button', {
+        name: 'Pagar con tarjeta de crédito',
+      }),
+    )
+
+    expect(store.getState().checkout).toMatchObject({
+      step: 'details',
+      productId: 'prod-1',
+      quantity: 1,
+    })
+  })
+
+  it('shows the error and retries', async () => {
+    mockFetch(
+      { status: 500, body: { code: 'UNEXPECTED_ERROR', message: 'x' } },
+      { body: catalog },
+    )
+    renderWithStore(<ProductsScreen />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      PRODUCTS_LOAD_ERROR,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(
+      await screen.findByRole('article', { name: 'Wireless headphones' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says when there is nothing for sale', async () => {
+    mockFetch({ body: [] })
+    renderWithStore(<ProductsScreen />)
+
+    expect(
+      await screen.findByText('No hay productos a la venta por ahora.'),
+    ).toBeInTheDocument()
+  })
+})
