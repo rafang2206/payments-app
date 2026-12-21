@@ -56,8 +56,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ✅ Hecho |
 | B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ✅ Hecho |
 | B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ✅ Hecho |
-| B12 | `GET /transactions/:id` con sincronización del estado | B11 | 🟦 En progreso |
-| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ⬜ Pendiente |
+| B12 | `GET /transactions/:id` con sincronización del estado | B11 | ✅ Hecho |
+| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | 🟦 En progreso |
 | B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ⬜ Pendiente |
 
 ### Fase 3 — Frontend del checkout
@@ -303,6 +303,13 @@ Implementación:
 **B13 — Webhook (opcional)**
 - `POST /webhooks/payments` valida el checksum del evento con el secreto de eventos.
 - Reutiliza B11 y es idempotente ante eventos repetidos.
+
+Implementación:
+- El checksum es el SHA-256 de los valores de `signature.properties` (leídos del propio evento, nunca fijos), el `timestamp` y el secreto de eventos. Se compara en tiempo constante, sin distinguir mayúsculas, con `signature.checksum` y con la cabecera `X-Event-Checksum` si llega. Un evento mal formado o con otra firma responde 400 y no cambia nada.
+- `transaction.updated` se aplica a la transacción con esa referencia: se guarda el id externo si faltaba, lo que resuelve los pagos cuyo envío agotó el tiempo en B10, y se finaliza con B11.
+- Todo evento verificado responde 200, para que la pasarela no reintente, incluso si no cambia nada: otros tipos de evento, referencias ajenas (la cuenta de sandbox puede ser compartida) o un monto distinto del calculado, cuyo estado no se aplica.
+- No se usa `@nestjs/webhooks`: verifica firmas HMAC del cuerpo crudo, y la pasarela usa otro esquema.
+- Para recibir eventos en el despliegue hay que registrar la URL `/webhooks/payments` en el panel de la pasarela (sandbox).
 
 **B14 — API robusta y segura (OWASP)**
 - Swagger en `/docs`, también disponible en el despliegue.

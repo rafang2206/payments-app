@@ -14,11 +14,13 @@ import { ProductsModule } from '../products/products.module';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case';
 import { ExpireReservationsUseCase } from './application/expire-reservations.use-case';
 import { GetTransactionUseCase } from './application/get-transaction.use-case';
+import { HandlePaymentEventUseCase } from './application/handle-payment-event.use-case';
 import { FinalizeTransactionUseCase } from './application/finalize-transaction.use-case';
 import { PayTransactionUseCase } from './application/pay-transaction.use-case';
 import { CHECKOUT_SETTINGS, CheckoutSettings } from './domain/checkout';
 import { PAYMENT_POLLING, PaymentPolling } from './domain/payment';
 import { TRANSACTION_REPOSITORY } from './domain/transaction.repository';
+import { PaymentEventsController } from './infrastructure/http/payment-events.controller';
 import { TransactionsController } from './infrastructure/http/transactions.controller';
 import { ReservationExpiryJob } from './infrastructure/jobs/reservation-expiry.job';
 import { TransactionOrmEntity } from './infrastructure/persistence/transaction.orm-entity';
@@ -32,7 +34,7 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
     CustomersModule,
     PaymentGatewayModule,
   ],
-  controllers: [TransactionsController],
+  controllers: [TransactionsController, PaymentEventsController],
   providers: [
     { provide: TRANSACTION_REPOSITORY, useClass: TypeOrmTransactionRepository },
     {
@@ -64,6 +66,10 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
       CLOCK,
       FinalizeTransactionUseCase,
       ExpireReservationsUseCase,
+    ]),
+    provideUseCase(HandlePaymentEventUseCase, [
+      TRANSACTION_REPOSITORY,
+      FinalizeTransactionUseCase,
     ]),
     ReservationExpiryJob,
     provideUseCase(PayTransactionUseCase, [

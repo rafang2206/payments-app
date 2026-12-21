@@ -11,7 +11,7 @@ import { ProductOrmEntity } from '../../../products/infrastructure/persistence/p
 import { StockReservationMapper } from '../../../products/infrastructure/persistence/stock-reservation.mapper';
 import { StockReservationOrmEntity } from '../../../products/infrastructure/persistence/stock-reservation.orm-entity';
 import { PendingPurchase } from '../../domain/checkout';
-import { TransactionStatus } from '../../domain/transaction';
+import { Transaction, TransactionStatus } from '../../domain/transaction';
 import { Settlement } from '../../domain/settlement';
 import {
   FinalizeOptions,
@@ -69,6 +69,16 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
       }),
       storageFailure,
     );
+  }
+
+  async findByReference(
+    reference: string,
+  ): Promise<Result<Transaction | null, UnexpectedError>> {
+    const found = await fromPromise(
+      this.dataSource.manager.findOneBy(TransactionOrmEntity, { reference }),
+      storageFailure,
+    );
+    return found.map((row) => (row ? TransactionMapper.toDomain(row) : null));
   }
 
   async findPurchase(
