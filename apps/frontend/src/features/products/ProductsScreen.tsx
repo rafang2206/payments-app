@@ -135,9 +135,13 @@ export function ProductsScreen() {
         </p>
       ) : (
         <ul className={GRID}>
-          {products.map((product) => (
+          {products.map((product, index) => (
             <li key={product.id} className="flex min-w-0">
-              <ProductCard product={product} onPay={pay} />
+              <ProductCard
+                product={product}
+                onPay={pay}
+                priority={index === 0}
+              />
             </li>
           ))}
         </ul>

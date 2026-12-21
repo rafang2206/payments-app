@@ -51,7 +51,7 @@ src/
 
 - **Mobile-first.** Referencia mínima: iPhone SE 2020 (375 × 667 en CSS). Nada puede desbordar la pantalla en ningún tamaño.
 - Los montos que se muestran vienen siempre del backend, en centavos; se formatean con `formatCop` de `#/shared/lib/money` (`$ 250.000`, con decimales solo si hay centavos).
-- Imágenes con dimensiones fijas, `loading="lazy"` y formatos modernos (WebP o AVIF). Las de los productos están en `public/products/` (WebP de 800 × 800); la API devuelve su ruta (`/products/<nombre>.webp`).
+- Imágenes con dimensiones fijas, `loading="lazy"` y formatos modernos (WebP o AVIF); solo la de la primera tarjeta del catálogo (el LCP) va con `priority` (`eager` y `fetchpriority="high"`). Los textos que escribe el usuario (email, dirección) llevan `wrap-anywhere` para no desbordar en 320 px. Las de los productos están en `public/products/` (WebP de 800 × 800); la API devuelve su ruta (`/products/<nombre>.webp`).
 - Accesibilidad: cada campo con su etiqueta, foco atrapado dentro del modal, contraste suficiente y estados de carga anunciados.
 - Las devtools de TanStack solo se cargan en desarrollo.
 
@@ -63,7 +63,7 @@ src/
   - `AppShell`: cabecera, columna centrada (`max-w-5xl`) y pie con el aviso de sandbox. Lo monta la ruta raíz.
   - `Button`: variantes `primary`, `secondary` y `ghost`; tamaños `md` (44 px) y `lg` (48 px); `loading` lo bloquea y muestra un spinner, con `loadingText` opcional. Úsalo en toda acción que llame a la API, para evitar dobles envíos.
   - `Input`: etiqueta, `hint` y `error` enlazados al campo (`aria-describedby`, `aria-invalid`); `trailing` para el logo de la marca. El texto es de 16 px para que iOS no haga zoom.
-  - `Modal`: hoja inferior en móvil y tarjeta centrada desde `sm`. Atrapa el foco, cierra con Escape, el fondo o la X, bloquea el scroll y devuelve el foco. `dismissible={false}` mientras se procesa un pago; `initialFocus` para enfocar el primer campo.
+  - `Modal`: hoja inferior en móvil y tarjeta centrada desde `sm`. Atrapa el foco, cierra con Escape, el fondo o la X, bloquea el scroll, deja `inert` la página de fondo y devuelve el foco. `dismissible={false}` mientras se procesa un pago; `initialFocus` para enfocar el primer campo.
   - `Checkbox`: casilla con etiqueta (que puede llevar enlaces) y área táctil de 44 px.
   - `Backdrop`, `Spinner` (con `label` es una región `status` que se anuncia; sin él es decorativo) y `Badge` (tonos `neutral`, `success`, `danger`, `warning` e `info`).
 - `Select` es un select nativo con etiqueta (en móvil abre el selector del teléfono).

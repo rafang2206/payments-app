@@ -56,7 +56,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="min-w-0 font-medium break-all text-ink sm:text-right">
+      <dd className="min-w-0 font-medium text-ink wrap-anywhere sm:text-right">
         {children}
       </dd>
     </div>

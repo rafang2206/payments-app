@@ -165,10 +165,12 @@ export function CheckoutDetailsModal({ product }: { product: Product }) {
             alt=""
             width={56}
             height={56}
+            loading="lazy"
+            decoding="async"
             className="size-14 shrink-0 rounded-control object-cover"
           />
           <div className="min-w-0">
-            <p className="truncate font-medium text-ink">{product.name}</p>
+            <p className="line-clamp-2 font-medium text-ink">{product.name}</p>
             <p className="text-sm text-muted tabular-nums">
               {quantity} × {formatCop(product.priceInCents)}
             </p>

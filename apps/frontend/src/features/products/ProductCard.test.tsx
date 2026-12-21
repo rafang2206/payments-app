@@ -42,4 +42,12 @@ describe('ProductCard', () => {
     ).toBeDisabled()
     expect(screen.getByText('Agotado')).toBeInTheDocument()
   })
+
+  it('loads the image of the first card right away', () => {
+    render(<ProductCard product={aProduct()} onPay={jest.fn()} priority />)
+
+    const image = screen.getByRole('img', { name: 'Wireless headphones' })
+    expect(image).toHaveAttribute('loading', 'eager')
+    expect(image).toHaveAttribute('fetchpriority', 'high')
+  })
 })

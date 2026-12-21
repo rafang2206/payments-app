@@ -151,10 +151,12 @@ export function CheckoutSummary({
             alt=""
             width={56}
             height={56}
+            loading="lazy"
+            decoding="async"
             className="size-14 shrink-0 rounded-control object-cover"
           />
           <div className="min-w-0">
-            <p className="truncate font-medium text-ink">{product.name}</p>
+            <p className="line-clamp-2 font-medium text-ink">{product.name}</p>
             <p className="text-sm text-muted">
               {checkout.quantity} × {formatCop(product.priceInCents)}
             </p>
@@ -225,7 +227,7 @@ export function CheckoutSummary({
 
         {customer && delivery && (
           <Block title="Entrega">
-            <address className="flex flex-col text-ink not-italic">
+            <address className="flex min-w-0 flex-col text-ink not-italic wrap-anywhere">
               <span className="font-medium">{customer.fullName}</span>
               <span>{delivery.address}</span>
               <span>

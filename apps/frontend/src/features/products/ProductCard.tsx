@@ -7,10 +7,19 @@ import type { Product } from './productsSlice'
 interface ProductCardProps {
   product: Product
   onPay: (product: Product) => void
+  /**
+   * The first card's image is the largest thing on screen when the page
+   * opens: it loads right away instead of lazily, so it paints sooner.
+   */
+  priority?: boolean
 }
 
 /** One product: image, name, description, price, stock and the pay button. */
-export function ProductCard({ product, onPay }: ProductCardProps) {
+export function ProductCard({
+  product,
+  onPay,
+  priority = false,
+}: ProductCardProps) {
   const titleId = useId()
   const soldOut = product.availableStock <= 0
 
@@ -24,7 +33,8 @@ export function ProductCard({ product, onPay }: ProductCardProps) {
         alt={product.name}
         width={800}
         height={800}
-        loading="lazy"
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
         decoding="async"
         className="aspect-[4/3] w-full bg-canvas object-cover sm:aspect-square"
       />
