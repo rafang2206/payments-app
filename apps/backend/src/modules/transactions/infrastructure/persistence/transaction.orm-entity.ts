@@ -69,6 +69,10 @@ export class TransactionOrmEntity {
   @Column({ type: 'timestamptz', nullable: true })
   paymentRequestedAt: Date | null;
 
+  /** The gateway's explanation of the final status. */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  statusMessage: string | null;
+
   @Index('transactions_customer_id_index')
   @Column('uuid')
   customerId: string;

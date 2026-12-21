@@ -43,6 +43,8 @@ export interface TransactionProps {
    * longer expires.
    */
   paymentRequestedAt: Date | null;
+  /** The gateway's explanation of the final status, e.g. why it was declined. */
+  statusMessage: string | null;
   customerId: string;
   productId: string;
   createdAt: Date;
@@ -64,6 +66,7 @@ export class Transaction {
   readonly totalInCents: number;
   readonly externalId: string | null;
   readonly paymentRequestedAt: Date | null;
+  readonly statusMessage: string | null;
   readonly customerId: string;
   readonly productId: string;
   readonly createdAt: Date;
@@ -80,6 +83,7 @@ export class Transaction {
     this.totalInCents = props.totalInCents;
     this.externalId = props.externalId;
     this.paymentRequestedAt = props.paymentRequestedAt;
+    this.statusMessage = props.statusMessage;
     this.customerId = props.customerId;
     this.productId = props.productId;
     this.createdAt = props.createdAt;
@@ -137,6 +141,7 @@ export class Transaction {
       totalInCents: productAmountInCents + baseFeeInCents + deliveryFeeInCents,
       externalId: null,
       paymentRequestedAt: null,
+      statusMessage: null,
       customerId: props.customerId,
       productId: props.productId,
       createdAt: props.now,

@@ -1,6 +1,7 @@
 import { UnexpectedError } from '../../../shared/domain/domain-error';
 import { Result } from '../../../shared/domain/result';
 import { PendingPurchase } from './checkout';
+import { Settlement } from './settlement';
 
 /** Injection token of the `TransactionRepository` port. */
 export const TRANSACTION_REPOSITORY = Symbol('TransactionRepository');
@@ -43,4 +44,19 @@ export interface TransactionRepository {
     id: string,
     externalId: string,
   ): Promise<Result<void, UnexpectedError>>;
+
+  /**
+   * Applies the settlement in one database transaction, holding a lock on
+   * the transaction row, only if it is still `PENDING`: sets the final
+   * status and message, moves the reservation, the stock and the delivery.
+   * `already-final` means another call finalized it first and nothing
+   * changed, so repeating it never reduces or releases twice.
+   */
+  finalize(
+    id: string,
+    settlement: Settlement,
+    statusMessage: string | null,
+  ): Promise<Result<FinalizeOutcome, UnexpectedError>>;
 }
+
+export type FinalizeOutcome = 'finalized' | 'already-final' | 'not-found';

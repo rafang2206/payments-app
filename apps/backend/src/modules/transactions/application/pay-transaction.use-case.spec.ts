@@ -19,8 +19,13 @@ import {
 } from '../../payment-gateway/domain/payment-gateway.errors';
 import { PaymentGatewayPort } from '../../payment-gateway/domain/payment-gateway.port';
 import { StockReservation } from '../../products/domain/stock-reservation';
-import { Transaction } from '../domain/transaction';
+import { Transaction, TransactionStatus } from '../domain/transaction';
+import { PendingPurchase } from '../domain/checkout';
 import { TransactionRepository } from '../domain/transaction.repository';
+import {
+  FinalizeTransactionCommand,
+  FinalizeTransactionUseCase,
+} from './finalize-transaction.use-case';
 import { PayTransactionUseCase } from './pay-transaction.use-case';
 
 const NOW = new Date('2026-01-15T10:05:00.000Z');
@@ -43,6 +48,13 @@ const gatewayTx = (status: string) => ({
   statusMessage: status === 'DECLINED' ? 'Fondos insuficientes' : null,
 });
 
+const stored = (status: TransactionStatus, statusMessage: string | null) => ({
+  ...purchase,
+  transaction: Transaction.restore(
+    transactionProps({ status, statusMessage, externalId: 'ext-1' }),
+  ),
+});
+
 const code = (result: Result<unknown, DomainError>) =>
   result.match({ ok: () => 'ok', fail: (error) => error.code });
 
@@ -53,6 +65,7 @@ const setup = () => {
     claimForPayment: jest.fn().mockResolvedValue(ok(true)),
     releasePaymentClaim: jest.fn().mockResolvedValue(ok(undefined)),
     recordExternalId: jest.fn().mockResolvedValue(ok(undefined)),
+    finalize: jest.fn(),
   } satisfies jest.Mocked<TransactionRepository>;
   const customers = {
     findById: jest.fn().mockResolvedValue(ok(customer)),
@@ -64,6 +77,15 @@ const setup = () => {
     findTransaction: jest.fn().mockResolvedValue(ok(gatewayTx('APPROVED'))),
   } satisfies jest.Mocked<PaymentGatewayPort>;
   const delay = { wait: jest.fn().mockResolvedValue(undefined) };
+  // Stores what it is told, as the real one does for a PENDING purchase.
+  const finalize = {
+    execute: jest.fn(
+      ({ status, statusMessage }: FinalizeTransactionCommand) =>
+        Promise.resolve(ok(stored(status, statusMessage))) as Promise<
+          Result<PendingPurchase, DomainError>
+        >,
+    ),
+  };
   const useCase = new PayTransactionUseCase(
     transactions,
     customers,
@@ -71,24 +93,30 @@ const setup = () => {
     { now: () => NOW },
     delay,
     { attempts: 3, intervalMs: 1000 },
+    finalize as unknown as FinalizeTransactionUseCase,
   );
-  return { useCase, transactions, customers, gateway, delay };
+  return { useCase, transactions, customers, gateway, delay, finalize };
 };
 
 describe('PayTransactionUseCase', () => {
   it('claims, sends the server amount once, stores the gateway id and waits for the final status', async () => {
-    const { useCase, transactions, gateway, delay } = setup();
+    const { useCase, transactions, gateway, delay, finalize } = setup();
 
     const result = await useCase.execute(IDS.transaction, payment);
 
     expect(result).toEqual(
       ok({
-        purchase,
+        purchase: stored('APPROVED', null),
         externalId: 'ext-1',
         status: 'APPROVED',
         statusMessage: null,
       }),
     );
+    expect(finalize.execute).toHaveBeenCalledWith({
+      transactionId: IDS.transaction,
+      status: 'APPROVED',
+      statusMessage: null,
+    });
     expect(transactions.claimForPayment).toHaveBeenCalledWith(
       IDS.transaction,
       NOW,
@@ -227,6 +255,15 @@ describe('PayTransactionUseCase', () => {
       'PAYMENT_GATEWAY_TIMEOUT',
     );
     expect(transactions.releasePaymentClaim).not.toHaveBeenCalled();
+  });
+
+  it('passes a failure to finalize through', async () => {
+    const { useCase, finalize } = setup();
+    finalize.execute.mockResolvedValue(fail(new UnexpectedError()));
+
+    expect(code(await useCase.execute(IDS.transaction, payment))).toBe(
+      'UNEXPECTED_ERROR',
+    );
   });
 
   it('passes a failure to store the gateway id through, without waiting', async () => {

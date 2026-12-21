@@ -12,6 +12,7 @@ import { DeliveryOrmEntity } from '../../../deliveries/infrastructure/persistenc
 import { StockReservation } from '../../../products/domain/stock-reservation';
 import { StockReservationMapper } from '../../../products/infrastructure/persistence/stock-reservation.mapper';
 import { StockReservationOrmEntity } from '../../../products/infrastructure/persistence/stock-reservation.orm-entity';
+import { settlementFor } from '../../domain/settlement';
 import { Transaction } from '../../domain/transaction';
 import { TransactionMapper } from './transaction.mapper';
 import { TransactionOrmEntity } from './transaction.orm-entity';
@@ -200,5 +201,125 @@ describe('TypeOrmTransactionRepository, payment', () => {
     ])) {
       expect(result).toEqual(fail(new UnexpectedError()));
     }
+  });
+});
+
+describe('TypeOrmTransactionRepository, finalize', () => {
+  const approved = settlementFor('APPROVED');
+  const declined = settlementFor('DECLINED');
+
+  const setupFinalize = (
+    row: TransactionOrmEntity | null,
+    reservationAffected = 1,
+  ) => {
+    const builder = {
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      setParameters: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const manager = {
+      findOne: jest.fn().mockResolvedValue(row),
+      update: jest.fn((entity: unknown) =>
+        Promise.resolve({
+          affected:
+            entity === StockReservationOrmEntity ? reservationAffected : 1,
+        }),
+      ),
+      createQueryBuilder: jest.fn(() => builder),
+    };
+    const dataSource = {
+      transaction: jest.fn((work: (m: EntityManager) => Promise<unknown>) =>
+        work(manager as unknown as EntityManager),
+      ),
+    };
+    return {
+      builder,
+      manager,
+      repository: new TypeOrmTransactionRepository(
+        dataSource as unknown as DataSource,
+      ),
+    };
+  };
+  const pendingRow = () =>
+    TransactionMapper.toPersistence(purchase.transaction);
+
+  it('locks the row, then sells the units and assigns the delivery when approved', async () => {
+    const { manager, builder, repository } = setupFinalize(pendingRow());
+
+    await expect(repository.finalize('x', approved, 'OK')).resolves.toEqual(
+      ok('finalized'),
+    );
+
+    expect(manager.findOne).toHaveBeenCalledWith(TransactionOrmEntity, {
+      where: { id: 'x' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    expect(manager.update).toHaveBeenCalledWith(
+      TransactionOrmEntity,
+      { id: 'x' },
+      { status: 'APPROVED', statusMessage: 'OK' },
+    );
+    expect(manager.update).toHaveBeenCalledWith(
+      StockReservationOrmEntity,
+      { transactionId: purchase.transaction.id, status: 'ACTIVE' },
+      { status: 'CONSUMED' },
+    );
+    expect(manager.update).toHaveBeenCalledWith(
+      DeliveryOrmEntity,
+      { transactionId: 'x', status: 'PENDING' },
+      { status: 'ASSIGNED' },
+    );
+    const [[set]] = builder.set.mock.calls as [[Record<string, () => string>]];
+    expect(set.reservedStock()).toBe('reserved_stock - :quantity');
+    expect(set.stock()).toBe('stock - :quantity');
+    expect(builder.setParameters).toHaveBeenCalledWith({
+      productId: purchase.transaction.productId,
+      quantity: purchase.transaction.quantity,
+    });
+  });
+
+  it('only frees the reserved units when declined', async () => {
+    const { builder, repository } = setupFinalize(pendingRow());
+
+    await repository.finalize('x', declined, null);
+
+    const [[set]] = builder.set.mock.calls as [[Record<string, unknown>]];
+    expect(Object.keys(set)).toEqual(['reservedStock']);
+  });
+
+  it('does not move units of a reservation that was no longer active', async () => {
+    const { builder, repository } = setupFinalize(pendingRow(), 0);
+
+    await expect(repository.finalize('x', approved, null)).resolves.toEqual(
+      ok('finalized'),
+    );
+    expect(builder.execute).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing for a missing or already final transaction', async () => {
+    const missing = setupFinalize(null);
+    await expect(
+      missing.repository.finalize('x', approved, null),
+    ).resolves.toEqual(ok('not-found'));
+
+    const final = TransactionMapper.toPersistence(
+      Transaction.restore(transactionProps({ status: 'DECLINED' })),
+    );
+    const done = setupFinalize(final);
+    await expect(
+      done.repository.finalize('x', approved, null),
+    ).resolves.toEqual(ok('already-final'));
+    expect(done.manager.update).not.toHaveBeenCalled();
+  });
+
+  it('turns a database failure into an UnexpectedError', async () => {
+    const { manager, repository } = setupFinalize(pendingRow());
+    manager.update.mockRejectedValue(new Error('down'));
+
+    await expect(repository.finalize('x', approved, null)).resolves.toEqual(
+      fail(new UnexpectedError()),
+    );
   });
 });

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { UnexpectedError } from '../../../../shared/domain/domain-error';
 import { fromPromise, Result } from '../../../../shared/domain/result';
+import { DeliveryStatus } from '../../../deliveries/domain/delivery';
 import { StockReservationStatus } from '../../../products/domain/stock-reservation';
 import { DeliveryMapper } from '../../../deliveries/infrastructure/persistence/delivery.mapper';
 import { DeliveryOrmEntity } from '../../../deliveries/infrastructure/persistence/delivery.orm-entity';
@@ -11,7 +12,11 @@ import { StockReservationMapper } from '../../../products/infrastructure/persist
 import { StockReservationOrmEntity } from '../../../products/infrastructure/persistence/stock-reservation.orm-entity';
 import { PendingPurchase } from '../../domain/checkout';
 import { TransactionStatus } from '../../domain/transaction';
-import { TransactionRepository } from '../../domain/transaction.repository';
+import { Settlement } from '../../domain/settlement';
+import {
+  FinalizeOutcome,
+  TransactionRepository,
+} from '../../domain/transaction.repository';
 import { TransactionMapper } from './transaction.mapper';
 import { TransactionOrmEntity } from './transaction.orm-entity';
 
@@ -156,5 +161,79 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
       storageFailure,
     );
     return recorded.map(() => undefined);
+  }
+
+  async finalize(
+    id: string,
+    settlement: Settlement,
+    statusMessage: string | null,
+  ): Promise<Result<FinalizeOutcome, UnexpectedError>> {
+    return fromPromise(
+      this.dataSource.transaction(async (manager) => {
+        // The row lock makes concurrent finalizations of one transaction run
+        // one after the other; the second one sees a final status and stops.
+        const row = await manager.findOne(TransactionOrmEntity, {
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!row) {
+          return 'not-found';
+        }
+        if (row.status !== TransactionStatus.Pending) {
+          return 'already-final';
+        }
+
+        await manager.update(
+          TransactionOrmEntity,
+          { id },
+          { status: settlement.status, statusMessage },
+        );
+        await this.settleStock(manager, row, settlement);
+        await manager.update(
+          DeliveryOrmEntity,
+          { transactionId: id, status: DeliveryStatus.Pending },
+          { status: settlement.delivery },
+        );
+        return 'finalized';
+      }),
+      storageFailure,
+    );
+  }
+
+  /**
+   * Moves the reservation out of `ACTIVE` and, only if that happened here,
+   * gives back or sells its units: an inactive reservation was already
+   * settled and its units must not move twice.
+   */
+  private async settleStock(
+    manager: EntityManager,
+    transaction: TransactionOrmEntity,
+    settlement: Settlement,
+  ): Promise<void> {
+    const reservation = await manager.update(
+      StockReservationOrmEntity,
+      {
+        transactionId: transaction.id,
+        status: StockReservationStatus.Active,
+      },
+      { status: settlement.reservation },
+    );
+    if (reservation.affected !== 1) {
+      return;
+    }
+
+    await manager
+      .createQueryBuilder()
+      .update(ProductOrmEntity)
+      .set({
+        reservedStock: () => 'reserved_stock - :quantity',
+        ...(settlement.reducesStock && { stock: () => 'stock - :quantity' }),
+      })
+      .where('id = :productId')
+      .setParameters({
+        productId: transaction.productId,
+        quantity: transaction.quantity,
+      })
+      .execute();
   }
 }
