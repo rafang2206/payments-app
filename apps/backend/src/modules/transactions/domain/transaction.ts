@@ -23,6 +23,36 @@ export interface CheckoutFees {
   deliveryFeeInCents: number;
 }
 
+/** What a purchase costs, in cents of COP. */
+export interface PurchaseAmounts {
+  /** Unit price × quantity. */
+  productAmountInCents: number;
+  baseFeeInCents: number;
+  deliveryFeeInCents: number;
+  /** Product amount + base fee + delivery fee. */
+  totalInCents: number;
+}
+
+/**
+ * The amounts of a purchase: unit price × quantity, plus the base and
+ * delivery fees. The only place they are computed, for the quote and for the
+ * purchase itself.
+ */
+export function purchaseAmounts(
+  unitPriceInCents: number,
+  quantity: number,
+  fees: CheckoutFees,
+): PurchaseAmounts {
+  const productAmountInCents = unitPriceInCents * quantity;
+  const { baseFeeInCents, deliveryFeeInCents } = fees;
+  return {
+    productAmountInCents,
+    baseFeeInCents,
+    deliveryFeeInCents,
+    totalInCents: productAmountInCents + baseFeeInCents + deliveryFeeInCents,
+  };
+}
+
 export interface TransactionProps {
   id: string;
   /** Unique reference sent to the payment gateway. */
@@ -128,17 +158,12 @@ export class Transaction {
     productId: string;
     now: Date;
   }): Result<Transaction, ValidationError> {
-    const productAmountInCents = props.unitPriceInCents * props.quantity;
-    const { baseFeeInCents, deliveryFeeInCents } = props.fees;
     return Transaction.create({
       id: props.id,
       reference: props.reference,
       status: TransactionStatus.Pending,
       quantity: props.quantity,
-      productAmountInCents,
-      baseFeeInCents,
-      deliveryFeeInCents,
-      totalInCents: productAmountInCents + baseFeeInCents + deliveryFeeInCents,
+      ...purchaseAmounts(props.unitPriceInCents, props.quantity, props.fees),
       externalId: null,
       paymentRequestedAt: null,
       statusMessage: null,

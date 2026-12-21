@@ -67,8 +67,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F3 | Layout mobile-first, design tokens y componentes base | F1 | ✅ Hecho |
 | F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ✅ Hecho |
 | F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ✅ Hecho |
-| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | 🟦 En progreso |
-| F7 | Pantalla 3: resumen en backdrop | F5 | ⬜ Pendiente |
+| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ✅ Hecho |
+| F7 | Pantalla 3: resumen en backdrop | F5 | 🟦 En progreso |
 | F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ⬜ Pendiente |
 | F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ⬜ Pendiente |
 | F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ⬜ Pendiente |
@@ -385,6 +385,14 @@ Implementación:
 **F7 — Resumen en backdrop**
 - Muestra el monto del producto, la tarifa base, la tarifa de envío y el total, siguiendo el patrón backdrop de Material.
 - Permite volver atrás para editar o pagar.
+
+Implementación:
+- Los montos vienen del servidor con `POST /transactions/quote` (`productId`, `quantity`), que calcula el desglose sin crear ni reservar nada. Usa la misma función que la compra (`purchaseAmounts`, en el dominio de transacciones), así que el resumen y el cobro no pueden diferir en el cálculo. Responde 409 `INSUFFICIENT_STOCK` si ya no hay unidades suficientes y 404 si el producto no existe. La transacción, con su reserva, se crea al pagar (F8).
+- `CheckoutSummary` es la capa frontal de un backdrop sobre la página de productos atenuada: una hoja inferior en móvil y una tarjeta centrada en escritorio. Muestra el producto y la cantidad; el desglose (producto, tarifa base, envío y total); la tarjeta, solo con la marca, los últimos 4 dígitos y las cuotas; y la entrega.
+- La cotización vive en un slice en memoria (`quote`) y se vuelve a pedir si cambia el producto o la cantidad. Mientras carga se anuncia «Calculando el total». Si falla, se ofrece «Reintentar», o «Volver a los productos» si ya no hay stock.
+- «Pagar {total}» se habilita cuando llega la cotización; el pago se conecta en F8. «Editar datos» vuelve al formulario con el cliente y la entrega, y la tarjeta se escribe de nuevo. La X cierra el checkout.
+- Al recargar en el resumen, el token de la tarjeta ya no existe (solo vive en memoria), así que el flujo vuelve al formulario con el cliente y la entrega. Un resumen restaurado cuyo producto ya no existe se cierra.
+- Verificado en el navegador a 375 × 667 con el backend real y el sandbox para los términos y la llave de cifrado; solo la tokenización estaba simulada.
 
 **F8 — Integración del pago**
 - Al pulsar pagar: crea o actualiza el cliente (B7), crea la transacción (B9) y lanza el pago (B10).

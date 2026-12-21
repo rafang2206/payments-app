@@ -4,6 +4,8 @@ import type {
   Delivery,
 } from '../../src/features/checkout/checkoutSlice'
 import type { Transaction } from '../../src/features/transaction/transactionSlice'
+import type { CardState } from '../../src/features/card/cardSlice'
+import type { PurchaseQuote } from '../../src/features/checkout/quoteApi'
 
 /** Fake domain data shared by tests. */
 export const aProduct = (overrides: Partial<Product> = {}): Product => ({
@@ -43,5 +45,34 @@ export const aTransaction = (
     deliveryFeeInCents: 1_000_000,
     totalInCents: 26_300_000,
   },
+  ...overrides,
+})
+
+/** The server's quote for one `aProduct()`, with the test fees. */
+export const aQuote = (
+  overrides: Partial<PurchaseQuote> = {},
+): PurchaseQuote => ({
+  productId: 'prod-1',
+  quantity: 1,
+  unitPriceInCents: 25_000_000,
+  amounts: {
+    productAmountInCents: 25_000_000,
+    baseFeeInCents: 300_000,
+    deliveryFeeInCents: 1_000_000,
+    totalInCents: 26_300_000,
+  },
+  ...overrides,
+})
+
+/** A tokenized card, as the card slice keeps it in memory. */
+export const aTokenizedCard = (
+  overrides: Partial<CardState> = {},
+): CardState => ({
+  token: 'tok_test_1',
+  brand: 'VISA',
+  lastFour: '4242',
+  installments: 3,
+  acceptanceToken: 'acceptance-token-fake',
+  personalDataAuthToken: 'personal-data-token-fake',
   ...overrides,
 })

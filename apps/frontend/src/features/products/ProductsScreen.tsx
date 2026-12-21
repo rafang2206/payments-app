@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '#/app/hooks'
+import { selectHasCardToken } from '#/features/card/cardSlice'
 import { CheckoutDetailsModal } from '#/features/checkout/CheckoutDetailsModal'
+import { CheckoutSummary } from '#/features/checkout/CheckoutSummary'
 import {
   checkoutCancelled,
   checkoutStarted,
+  detailsEditRequested,
   selectCheckout,
 } from '#/features/checkout/checkoutSlice'
 import { Button, Spinner } from '#/shared/ui'
@@ -30,6 +33,7 @@ export function ProductsScreen() {
   const selected = useAppSelector((state) =>
     selectProductById(state, checkout.productId),
   )
+  const hasCardToken = useAppSelector(selectHasCardToken)
 
   // Always fresh on arrival: the stock may have changed since the last visit.
   useEffect(() => {
@@ -37,11 +41,18 @@ export function ProductsScreen() {
   }, [dispatch])
 
   // A checkout restored after a refresh whose product is gone is closed.
-  const orphaned =
-    checkout.step === 'details' && status === 'succeeded' && !selected
+  const inCheckout = checkout.step === 'details' || checkout.step === 'summary'
+  const orphaned = inCheckout && status === 'succeeded' && !selected
   useEffect(() => {
     if (orphaned) dispatch(checkoutCancelled())
   }, [orphaned, dispatch])
+
+  // The card token lives only in memory: after a refresh on the summary, the
+  // form asks for the card again (the customer and delivery are kept).
+  const cardLost = checkout.step === 'summary' && !hasCardToken
+  useEffect(() => {
+    if (cardLost) dispatch(detailsEditRequested())
+  }, [cardLost, dispatch])
 
   const pay = (product: Product) =>
     dispatch(checkoutStarted({ productId: product.id, quantity: 1 }))
@@ -106,6 +117,9 @@ export function ProductsScreen() {
 
       {checkout.step === 'details' && selected && (
         <CheckoutDetailsModal product={selected} />
+      )}
+      {checkout.step === 'summary' && selected && !cardLost && (
+        <CheckoutSummary product={selected} />
       )}
     </section>
   )

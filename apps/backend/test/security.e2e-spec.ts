@@ -80,6 +80,7 @@ describe('HTTP hardening (e2e)', () => {
       '/products/{id}/stock',
       '/ready',
       '/transactions',
+      '/transactions/quote',
       '/transactions/{id}',
       '/transactions/{id}/payment',
       '/webhooks/payments',
