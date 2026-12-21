@@ -17,6 +17,42 @@ export const TransactionStatus = {
 export type TransactionStatus =
   (typeof TransactionStatus)[keyof typeof TransactionStatus];
 
+/** Fees added to every purchase, in cents of COP. */
+export interface CheckoutFees {
+  baseFeeInCents: number;
+  deliveryFeeInCents: number;
+}
+
+/** What a purchase costs, in cents of COP. */
+export interface PurchaseAmounts {
+  /** Unit price × quantity. */
+  productAmountInCents: number;
+  baseFeeInCents: number;
+  deliveryFeeInCents: number;
+  /** Product amount + base fee + delivery fee. */
+  totalInCents: number;
+}
+
+/**
+ * The amounts of a purchase: unit price × quantity, plus the base and
+ * delivery fees. The only place they are computed, for the quote and for the
+ * purchase itself.
+ */
+export function purchaseAmounts(
+  unitPriceInCents: number,
+  quantity: number,
+  fees: CheckoutFees,
+): PurchaseAmounts {
+  const productAmountInCents = unitPriceInCents * quantity;
+  const { baseFeeInCents, deliveryFeeInCents } = fees;
+  return {
+    productAmountInCents,
+    baseFeeInCents,
+    deliveryFeeInCents,
+    totalInCents: productAmountInCents + baseFeeInCents + deliveryFeeInCents,
+  };
+}
+
 export interface TransactionProps {
   id: string;
   /** Unique reference sent to the payment gateway. */
@@ -31,6 +67,14 @@ export interface TransactionProps {
   totalInCents: number;
   /** The gateway's id, set once the payment is sent; `null` before that. */
   externalId: string | null;
+  /**
+   * When the payment was claimed to be sent to the gateway; `null` before.
+   * Once set, the transaction is never charged again and its reservation no
+   * longer expires.
+   */
+  paymentRequestedAt: Date | null;
+  /** The gateway's explanation of the final status, e.g. why it was declined. */
+  statusMessage: string | null;
   customerId: string;
   productId: string;
   createdAt: Date;
@@ -51,6 +95,8 @@ export class Transaction {
   readonly deliveryFeeInCents: number;
   readonly totalInCents: number;
   readonly externalId: string | null;
+  readonly paymentRequestedAt: Date | null;
+  readonly statusMessage: string | null;
   readonly customerId: string;
   readonly productId: string;
   readonly createdAt: Date;
@@ -66,6 +112,8 @@ export class Transaction {
     this.deliveryFeeInCents = props.deliveryFeeInCents;
     this.totalInCents = props.totalInCents;
     this.externalId = props.externalId;
+    this.paymentRequestedAt = props.paymentRequestedAt;
+    this.statusMessage = props.statusMessage;
     this.customerId = props.customerId;
     this.productId = props.productId;
     this.createdAt = props.createdAt;
@@ -96,6 +144,36 @@ export class Transaction {
     );
   }
 
+  /**
+   * Opens a `PENDING` purchase, computing the amounts on the server: unit
+   * price × quantity, plus the base and delivery fees.
+   */
+  static open(props: {
+    id: string;
+    reference: string;
+    quantity: number;
+    unitPriceInCents: number;
+    fees: CheckoutFees;
+    customerId: string;
+    productId: string;
+    now: Date;
+  }): Result<Transaction, ValidationError> {
+    return Transaction.create({
+      id: props.id,
+      reference: props.reference,
+      status: TransactionStatus.Pending,
+      quantity: props.quantity,
+      ...purchaseAmounts(props.unitPriceInCents, props.quantity, props.fees),
+      externalId: null,
+      paymentRequestedAt: null,
+      statusMessage: null,
+      customerId: props.customerId,
+      productId: props.productId,
+      createdAt: props.now,
+      updatedAt: props.now,
+    });
+  }
+
   /** Rebuilds a transaction that was already valid when it was stored. */
   static restore(props: TransactionProps): Transaction {
     return new Transaction(props);
@@ -106,8 +184,8 @@ export class Transaction {
     return this.status === TransactionStatus.Pending;
   }
 
-  /** Whether the payment was already sent to the gateway. */
+  /** Whether the payment was already sent, or is being sent, to the gateway. */
   get wasSentToGateway(): boolean {
-    return this.externalId !== null;
+    return this.externalId !== null || this.paymentRequestedAt !== null;
   }
 }

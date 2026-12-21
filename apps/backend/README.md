@@ -22,10 +22,13 @@ Copia la plantilla y rellena los valores. La app valida las variables al arranca
 | `PAYMENT_PRIVATE_KEY` | Sí | Llave privada sandbox (`prv_...`) |
 | `PAYMENT_INTEGRITY_SECRET` | Sí | Secreto para la firma de integridad de las transacciones |
 | `PAYMENT_EVENTS_SECRET` | Sí | Secreto para validar los eventos (webhooks) |
+| `PAYMENT_TIMEOUT_MS` | No (`10000`) | Espera máxima de cada llamada a la pasarela, en milisegundos (1000-60000) |
 | `BASE_FEE_IN_CENTS` | Sí | Tarifa base, en centavos de COP |
 | `DELIVERY_FEE_IN_CENTS` | Sí | Tarifa de envío, en centavos de COP |
 | `RESERVATION_TTL_MINUTES` | No (`15`) | Minutos que dura una reserva de stock sin pago enviado |
 | `CORS_ORIGINS` | No (`http://localhost:5173`) | Orígenes permitidos, separados por comas |
+| `TRUST_PROXY_HOPS` | No (`0`) | Proxies delante de la API; `1` detrás de un balanceador, para que el rate limiting vea la IP del cliente |
+| `RATE_LIMIT_ENABLED` | No (`true`) | Activa el rate limiting por IP |
 
 ## Base de datos
 
@@ -47,16 +50,29 @@ Carga el catálogo de productos ficticios. Se puede repetir: actualiza los texto
 
 ## Endpoints
 
-Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde `code` es un identificador estable (`PRODUCT_NOT_FOUND`). Una petición que no cumple su esquema responde 400 `INVALID_REQUEST` y añade `errors: [{ field, message }]`. Los campos desconocidos se rechazan. Los montos están en centavos de COP.
+La documentación OpenAPI está en `/docs` (Swagger UI) y `/docs-json`.
+
+Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde `code` es un identificador estable (`PRODUCT_NOT_FOUND`), nunca con una traza. Las rutas desconocidas responden 404 `NOT_FOUND`, un JSON mal formado 400 `BAD_REQUEST` y un body de más de 10 kB 413 `PAYLOAD_TOO_LARGE`. Una tarea programada libera cada minuto las reservas vencidas de compras que nunca se enviaron a la pasarela.
+
+Una petición que no cumple su esquema responde 400 `INVALID_REQUEST` y añade `errors: [{ field, message }]`. Los campos desconocidos se rechazan. Los montos están en centavos de COP.
 
 | Método y ruta | Respuesta | Errores |
 |---|---|---|
+| `GET /health` | Liveness: `{ status: 'ok' }` sin tocar la base de datos | — |
+| `GET /ready` | Readiness: comprueba la base de datos. Tras `SIGTERM` responde 503 durante 2 s, para que el balanceador deje de enviar tráfico | 503 |
+| `GET /payment-terms` | Los contratos de la pasarela que el comprador acepta antes de pagar: `endUserPolicy` y `personalDataAuth`, cada uno con `token` y `permalink` | 502 si la pasarela falla |
+| `GET /card-encryption-key` | `{ publicKey }`: la llave RSA pública (PEM) de la pasarela, con la que el navegador cifra la tarjeta antes de tokenizarla | 502 si la pasarela falla |
 | `GET /products` | Catálogo ordenado por nombre, con `stock`, `reservedStock` y `availableStock` | — |
 | `GET /products/:id` | Un producto | 400 `INVALID_PRODUCT_ID` si el id no es un UUID, 404 `PRODUCT_NOT_FOUND` |
 | `GET /products/:id/stock` | Solo `productId`, `stock`, `reservedStock` y `availableStock`, para refrescar el stock | Los mismos |
 | `POST /customers` | Crea el cliente (201) o, si el email ya existe, actualiza su nombre y teléfono y conserva su id (200). Body: `fullName`, `email`, `phone` | 400 `INVALID_REQUEST` |
 | `GET /customers/:id` | Un cliente | 400 `INVALID_CUSTOMER_ID`, 404 `CUSTOMER_NOT_FOUND` |
 | `GET /deliveries/:id` | Una entrega, con `editable` | 400 `INVALID_DELIVERY_ID`, 404 `DELIVERY_NOT_FOUND` |
+| `POST /transactions/quote` | Cotiza una compra sin crearla ni reservar nada, para el resumen. Body: `productId` y `quantity` (1-10). Devuelve 200 con `unitPriceInCents` y el desglose `amounts`, calculado igual que al comprar | 400 `INVALID_REQUEST`, 404 `PRODUCT_NOT_FOUND`, 409 `INSUFFICIENT_STOCK` |
+| `POST /transactions` | Abre una compra `PENDING`: calcula los montos en el servidor, reserva las unidades (sin tocar `stock`) y crea la entrega. Body: `productId`, `customerId`, `quantity` (1-10) y `delivery` (`address`, `city`, `region`, `postalCode` opcional). Devuelve 201 con la referencia, el desglose `amounts`, `reservationExpiresAt` y la entrega | 400 `INVALID_REQUEST`, 404 `PRODUCT_NOT_FOUND` / `CUSTOMER_NOT_FOUND`, 409 `INSUFFICIENT_STOCK` |
+| `POST /transactions/:id/payment` | Cobra la compra una sola vez con el token de la tarjeta. Body: `cardToken`, `installments` (1-36), `acceptanceToken` y `personalDataAuthToken`. Envía el monto calculado por el servidor, firmado, y consulta el estado unos segundos. Si el pago termina en ese tiempo, lo finaliza: con `APPROVED` reduce el stock y asigna la entrega; con `DECLINED`, `ERROR` o `VOIDED` libera la reserva y cancela la entrega. Devuelve 200 con `externalId`, `status` y `statusMessage` (`PENDING` si la pasarela aún no terminó) | 400, 404 `TRANSACTION_NOT_FOUND`, 409 `TRANSACTION_ALREADY_PROCESSED` / `RESERVATION_EXPIRED`, 502 `PAYMENT_GATEWAY_*` |
+| `GET /transactions/:id` | La compra con su estado, `statusMessage`, `paymentSent` (si el pago ya se pidió a la pasarela), montos, reserva y entrega, para retomar el flujo tras recargar. Si sigue `PENDING` y se envió, consulta la pasarela y la finaliza; si nunca se envió y la reserva venció, la marca `ERROR` y libera las unidades | 400 `INVALID_TRANSACTION_ID`, 404 `TRANSACTION_NOT_FOUND` |
+| `POST /webhooks/payments` | Recibe los eventos de la pasarela. Valida el checksum con `PAYMENT_EVENTS_SECRET` y, para `transaction.updated`, aplica el estado a la transacción con esa referencia (idempotente). Responde 200 a todo evento verificado, aunque no cambie nada | 400 `INVALID_EVENT` / `INVALID_EVENT_SIGNATURE` |
 | `PATCH /deliveries/:id` | Corrige la dirección mientras la transacción siga `PENDING`. Body: cualquier subconjunto de `address`, `city`, `region` y `postalCode` (`null` lo quita) | 400 `INVALID_REQUEST`, 404, 409 `DELIVERY_NOT_EDITABLE` |
 
 No hay endpoints para crear ni editar productos: el catálogo se carga con el seed.
@@ -74,6 +90,14 @@ No hay endpoints para crear ni editar productos: el catálogo se carga con el se
   "imageUrl": "/products/wireless-headphones.webp"
 }
 ```
+
+### Seguridad
+
+- **Helmet:** cabeceras de seguridad (CSP, HSTS, `nosniff`, `frame-ancestors`), sin `X-Powered-By`.
+- **CORS:** solo los orígenes de `CORS_ORIGINS`, con los métodos `GET`, `POST` y `PATCH`.
+- **Rate limiting** por IP (`@nestjs/throttler`): 100 peticiones por minuto en general, y 10 por minuto para `POST /transactions` y `POST /transactions/:id/payment`, porque cada compra bloquea stock y cada pago llama a la pasarela. Al pasarse responde 429 `TOO_MANY_REQUESTS` con `Retry-After`. No se limitan el webhook, que ya protege el checksum, ni los health checks. Los contadores viven en memoria: con más de una instancia harían falta en Redis.
+- **Body** JSON de 10 kB como máximo.
+- **Logs** en JSON en producción. Ni las peticiones ni las cabeceras se registran, y los errores inesperados se registran con su traza solo en el servidor.
 
 ## Modelo de datos
 
@@ -171,5 +195,26 @@ Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
 | `pnpm migration:run:prod` | Aplica las migraciones desde `dist/`, sin ts-node (despliegue) |
 | `pnpm seed` | Carga los productos de ejemplo; se puede repetir |
 | `pnpm seed:prod` | Igual que `seed`, desde `dist/` (despliegue) |
+
+## Tests y cobertura
+
+Resultado de `pnpm test:cov` y `pnpm test:e2e` al cerrar B15:
+
+| Suite | Archivos | Tests |
+|---|---|---|
+| Unitarios | 64 | 418 |
+| End-to-end, contra PostgreSQL real | 13 | 97 |
+
+| Métrica | Cobertura | Umbral |
+|---|---|---|
+| Sentencias | 99,35 % | 80 % |
+| Ramas | 100 % | 80 % |
+| Funciones | 100 % | 80 % |
+| Líneas | 99,31 % | 80 % |
+
+- `jest.config.ts` fija el umbral del 80 % en las cuatro métricas: `pnpm test:cov` y el CI fallan si alguna baja de ahí.
+- La cobertura cuenta todo `src/`, salvo el arranque (`main.ts`), la configuración de la CLI de TypeORM, los módulos de Nest (solo conectan piezas), las migraciones y los seeds.
+- Las únicas líneas sin cubrir son los tokens de inyección de los puertos (`export const CLOCK = Symbol('Clock')` y similares). Solo los usan los módulos, que los tests unitarios no cargan; los e2e sí los recorren.
+- Los e2e levantan la aplicación completa contra la base `payments_test` y simulan la pasarela, sin llamadas reales.
 
 Las convenciones de código y de arquitectura están en [`AGENTS.md`](AGENTS.md).

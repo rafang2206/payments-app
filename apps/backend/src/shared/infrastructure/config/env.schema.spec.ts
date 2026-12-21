@@ -31,6 +31,8 @@ describe('envSchema', () => {
       PORT: undefined,
       RESERVATION_TTL_MINUTES: undefined,
       CORS_ORIGINS: undefined,
+      TRUST_PROXY_HOPS: undefined,
+      RATE_LIMIT_ENABLED: undefined,
     });
 
     expect(result.data).toMatchObject({
@@ -38,7 +40,18 @@ describe('envSchema', () => {
       PORT: 3000,
       RESERVATION_TTL_MINUTES: 15,
       CORS_ORIGINS: ['http://localhost:5173'],
+      TRUST_PROXY_HOPS: 0,
+      RATE_LIMIT_ENABLED: true,
     });
+  });
+
+  it('parses the proxy hops and the rate-limit switch', () => {
+    expect(
+      parse({ TRUST_PROXY_HOPS: '1', RATE_LIMIT_ENABLED: 'false' }).data,
+    ).toMatchObject({ TRUST_PROXY_HOPS: 1, RATE_LIMIT_ENABLED: false });
+    expect(
+      issuePaths({ TRUST_PROXY_HOPS: '-1', RATE_LIMIT_ENABLED: 'yes' }),
+    ).toEqual(['TRUST_PROXY_HOPS', 'RATE_LIMIT_ENABLED']);
   });
 
   it.each([

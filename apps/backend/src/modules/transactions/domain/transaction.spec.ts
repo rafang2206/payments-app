@@ -1,4 +1,4 @@
-import { transactionProps } from '../../../../test/fixtures/entities';
+import { IDS, transactionProps } from '../../../../test/fixtures/entities';
 import { Transaction, TransactionStatus } from './transaction';
 
 const errorCode = (result: ReturnType<typeof Transaction.create>) =>
@@ -67,5 +67,52 @@ describe('Transaction', () => {
       Transaction.restore(transactionProps({ externalId: 'ext-123' }))
         .wasSentToGateway,
     ).toBe(true);
+    expect(
+      Transaction.restore(
+        transactionProps({
+          paymentRequestedAt: new Date('2026-01-15T10:01:00Z'),
+        }),
+      ).wasSentToGateway,
+    ).toBe(true);
+  });
+});
+
+describe('Transaction.open', () => {
+  const NOW = new Date('2026-01-15T10:00:00.000Z');
+  const open = (
+    overrides: Partial<Parameters<typeof Transaction.open>[0]> = {},
+  ) =>
+    Transaction.open({
+      id: IDS.transaction,
+      reference: 'TX-1',
+      quantity: 3,
+      unitPriceInCents: 1_000_000,
+      fees: { baseFeeInCents: 300_000, deliveryFeeInCents: 1_000_000 },
+      customerId: IDS.customer,
+      productId: IDS.product,
+      now: NOW,
+      ...overrides,
+    });
+
+  it('computes the amounts and starts PENDING, not sent to the gateway', () => {
+    expect(open()).toMatchObject({
+      ok: true,
+      value: {
+        status: 'PENDING',
+        productAmountInCents: 3_000_000,
+        baseFeeInCents: 300_000,
+        deliveryFeeInCents: 1_000_000,
+        totalInCents: 4_300_000,
+        externalId: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+  });
+
+  it('rejects a quantity that is not positive', () => {
+    expect(
+      open({ quantity: 0 }).match({ ok: () => '', fail: (e) => e.code }),
+    ).toBe('INVALID_QUANTITY');
   });
 });

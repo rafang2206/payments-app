@@ -14,6 +14,8 @@ export const TransactionMapper = {
       deliveryFeeInCents: row.deliveryFeeInCents,
       totalInCents: row.totalInCents,
       externalId: row.externalId,
+      paymentRequestedAt: row.paymentRequestedAt,
+      statusMessage: row.statusMessage,
       customerId: row.customerId,
       productId: row.productId,
       createdAt: row.createdAt,
@@ -32,6 +34,8 @@ export const TransactionMapper = {
     row.deliveryFeeInCents = transaction.deliveryFeeInCents;
     row.totalInCents = transaction.totalInCents;
     row.externalId = transaction.externalId;
+    row.paymentRequestedAt = transaction.paymentRequestedAt;
+    row.statusMessage = transaction.statusMessage;
     row.customerId = transaction.customerId;
     row.productId = transaction.productId;
     row.createdAt = transaction.createdAt;

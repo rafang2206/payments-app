@@ -52,7 +52,7 @@ src/
   - Usa `z.strictObject` para rechazar campos desconocidos, `.partial()` para los PATCH (con `.refine` si debe venir al menos un campo) y `.nullable()` solo donde `null` tenga sentido.
   - El tipo del body (`z.infer`) se importa con `import { type ... }`: con `emitDecoratorMetadata`, un tipo en la firma de un método decorado tiene que ser solo de tipo.
   - El esquema valida la forma; el dominio vuelve a validar y normalizar en `create`.
-- La hora y los ids nuevos llegan a los casos de uso por los puertos `Clock` (`CLOCK`) e `IdGenerator` (`ID_GENERATOR`) de `src/shared/domain/`, que `RuntimeModule` provee globalmente; en los tests se pasan objetos fijos. Los casos de uso se registran con `provideUseCase(CasoDeUso, [TOKENS...])` de `src/shared/infrastructure/provide-use-case.ts`, con los tokens en el orden del constructor.
+- La hora, los ids nuevos y las esperas llegan a los casos de uso por los puertos `Clock` (`CLOCK`), `IdGenerator` (`ID_GENERATOR`) y `Delay` (`DELAY`) de `src/shared/domain/`, que `RuntimeModule` provee globalmente; en los tests se pasan objetos fijos. Los casos de uso se registran con `provideUseCase(CasoDeUso, [TOKENS...])` de `src/shared/infrastructure/provide-use-case.ts`, con los tokens en el orden del constructor.
 - Las escrituras que dependen del estado (upsert, cambios solo si algo sigue `PENDING`) se hacen en **una sola sentencia** condicionada (`ON CONFLICT`, `UPDATE … WHERE status = …`), no leyendo y luego escribiendo, para que sean atómicas frente a peticiones concurrentes.
 - Las entidades del ORM no salen de `infrastructure/`; siempre se mapean a entidades de dominio.
 
@@ -109,6 +109,19 @@ src/
 - Montos siempre enteros en centavos de COP.
 - Las operaciones de stock (reservar, reducir, liberar) son atómicas y van dentro de una transacción de base de datos.
 - Nunca registres en logs el token de tarjeta, las llaves de la pasarela ni datos personales completos.
+- **Pasarela de pagos** (`modules/payment-gateway/`): el resto de la app solo conoce el puerto `PaymentGatewayPort` (token `PAYMENT_GATEWAY`), que exporta `PaymentGatewayModule`.
+  - `GatewayHttpClient` es el único que habla HTTP. Usa el `fetch` de Node, inyectado con el token `FETCH` para simularlo en los tests, y corta cada llamada a los `PAYMENT_TIMEOUT_MS`.
+  - Todo fallo llega como `ExternalServiceError`: `PAYMENT_GATEWAY_TIMEOUT`, `_UNAVAILABLE` (red o 5xx), `_REJECTED` (4xx), `_NOT_FOUND` (404) o `_INVALID_RESPONSE` (el cuerpo no cumple su esquema de Zod).
+  - Sus logs llevan solo la operación, el estado HTTP, el tipo de error y los nombres de los campos rechazados; nunca cabeceras, cuerpos ni valores.
+  - **Lo que el navegador no puede pedir a la pasarela** (sus respuestas no traen cabeceras CORS) lo expone el propio módulo: `GET /payment-terms` (`GetPaymentTermsUseCase`), con los contratos que el comprador acepta, su token y su enlace; y `GET /card-encryption-key` (`GetCardEncryptionKeyUseCase`), con la llave RSA pública con la que el navegador cifra la tarjeta. La tarjeta sigue yendo del navegador a la pasarela sin pasar por aquí.
+  - La firma de integridad (`integrity-signature.ts`) se calcula solo en el servidor, con el monto que calculó el servidor.
+  - La tarjeta se tokeniza en el navegador con la llave pública; el backend nunca recibe el número de la tarjeta.
+  - **Un pago se envía una sola vez.** Antes de llamar a la pasarela, `claimForPayment` marca `payment_requested_at` con un `UPDATE` condicionado (transacción `PENDING`, sin enviar, reserva `ACTIVE` y vigente). Solo si la pasarela rechaza la petición (4xx) se libera la marca; tras un timeout o un error 5xx se mantiene, porque el pago pudo crearse. Una reserva cuya transacción tiene `payment_requested_at` ya no caduca.
+  - **Finalizar** (`FinalizeTransactionUseCase`) es la única forma de aplicar un estado final: la usan el pago (B10), la consulta (B12) y el webhook (B13). `settlementFor` decide qué pasa con la reserva, el stock y la entrega; el repositorio lo aplica en una transacción de base de datos con `SELECT … FOR UPDATE` sobre la transacción, y no hace nada si ya no está `PENDING`.
+  - **Reservas vencidas:** `ExpireReservationsUseCase` las libera (transacción `ERROR`) solo si el pago nunca se pidió (`onlyIfUnsent`). Lo usan `GET /transactions/:id` y `ReservationExpiryJob` (`@nestjs/schedule`, cada minuto, sin solaparse, hasta 100 por ejecución).
+  - **Webhook:** `GatewayEventVerifier` (puerto `PaymentEventVerifier`) recalcula el checksum con las propiedades que el propio evento declara firmadas, el `timestamp` y `PAYMENT_EVENTS_SECRET`, y lo compara en tiempo constante. `HandlePaymentEventUseCase` busca la transacción por referencia, ignora las ajenas o con otro monto, guarda el id externo si faltaba y finaliza con B11. `@nestjs/webhooks` no encaja: firma el cuerpo crudo con HMAC.
+  - En los e2e, la pasarela se simula sustituyendo `FETCH` (así se prueba también el adaptador) y `DELAY` (para no esperar), con `FakeGateway` de `test/fixtures/fake-gateway.ts`.
+- Los montos de una compra solo se calculan con `purchaseAmounts` (`modules/transactions/domain/transaction.ts`): la usan `Transaction.open` y la cotización (`QuotePurchaseUseCase`, `POST /transactions/quote`), que no crea ni reserva nada.
 - Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
 ## Tests
@@ -122,4 +135,6 @@ src/
 ## Estilo
 
 - Prettier con comillas simples y comas finales (`.prettierrc`); lint con `pnpm lint` (oxlint).
-- `src/main.ts` crea la app y escucha en `PORT` (3000 por defecto). `AppController` y `AppService` son ejemplos del generador y se eliminarán.
+- `src/main.ts` crea la app, aplica `configureApp` (`src/shared/infrastructure/http/configure-app.ts`: Helmet, CORS, límite del body, proxy y Swagger) y escucha en `PORT`. Los e2e que necesiten esa configuración llaman también a `configureApp`.
+- `HttpExceptionFilter` (`APP_FILTER`) da a todo error la forma `{ statusCode, code, message }`: los que ya la tienen pasan intactos, los HTTP de Nest o de Express reciben un `code` derivado de su estado y el resto es un 500 genérico cuya traza solo va al log.
+- El rate limiting (`@nestjs/throttler`, `APP_GUARD`) es de 100 peticiones por minuto e IP. Las rutas que bloquean stock o llaman a la pasarela usan `@Throttle(CHECKOUT_RATE_LIMIT)`; el webhook y los health checks, `@SkipThrottle()`. En los tests está desactivado (`RATE_LIMIT_ENABLED=false`), salvo en `test/security.e2e-spec.ts`.

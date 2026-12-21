@@ -1,8 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { checkoutReset } from '../checkout/checkoutSlice'
+import type { CardBrand } from '#/shared/lib/card'
 
-export type CardBrand = 'VISA' | 'MASTERCARD'
+export type { CardBrand }
 
 /**
  * The tokenized card. This slice lives ONLY in memory: it is excluded from
@@ -16,6 +17,9 @@ export interface CardState {
   /** Shown in the summary as "•••• 4242". */
   lastFour: string | null
   installments: number
+  /** The merchant contracts the customer accepted, sent with the payment. */
+  acceptanceToken: string | null
+  personalDataAuthToken: string | null
 }
 
 export const initialCardState: CardState = {
@@ -23,6 +27,8 @@ export const initialCardState: CardState = {
   brand: null,
   lastFour: null,
   installments: 1,
+  acceptanceToken: null,
+  personalDataAuthToken: null,
 }
 
 const cardSlice = createSlice({
@@ -36,12 +42,24 @@ const cardSlice = createSlice({
         brand: CardBrand
         lastFour: string
         installments: number
+        acceptanceToken: string
+        personalDataAuthToken: string
       }>,
     ) {
       return action.payload
     },
     cardCleared() {
       return initialCardState
+    },
+    /**
+     * The token went to the backend with the payment: it is dropped, with the
+     * accepted contracts. The brand, last four digits and installments stay,
+     * to keep showing which card is being charged.
+     */
+    cardTokenSpent(state) {
+      state.token = null
+      state.acceptanceToken = null
+      state.personalDataAuthToken = null
     },
   },
   extraReducers: (builder) => {
@@ -53,6 +71,6 @@ const cardSlice = createSlice({
   },
 })
 
-export const { cardTokenized, cardCleared } = cardSlice.actions
+export const { cardTokenized, cardCleared, cardTokenSpent } = cardSlice.actions
 export const { selectCard, selectHasCardToken } = cardSlice.selectors
 export default cardSlice

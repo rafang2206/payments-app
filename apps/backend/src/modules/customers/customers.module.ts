@@ -23,5 +23,6 @@ import { TypeOrmCustomerRepository } from './infrastructure/persistence/typeorm-
     ]),
     provideUseCase(GetCustomerUseCase, [CUSTOMER_REPOSITORY]),
   ],
+  exports: [CUSTOMER_REPOSITORY],
 })
 export class CustomersModule {}

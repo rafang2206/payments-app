@@ -8,6 +8,8 @@ export interface PaymentGatewayConfig {
   privateKey: string;
   integritySecret: string;
   eventsSecret: string;
+  /** Longest wait for one call to the gateway before giving up. */
+  timeoutMs: number;
 }
 
 export interface FeesConfig {
@@ -48,6 +50,7 @@ export class AppConfig {
         infer: true,
       }),
       eventsSecret: this.config.get('PAYMENT_EVENTS_SECRET', { infer: true }),
+      timeoutMs: this.config.get('PAYMENT_TIMEOUT_MS', { infer: true }),
     };
   }
 
@@ -62,6 +65,14 @@ export class AppConfig {
 
   get reservationTtlMinutes(): number {
     return this.config.get('RESERVATION_TTL_MINUTES', { infer: true });
+  }
+
+  get trustProxyHops(): number {
+    return this.config.get('TRUST_PROXY_HOPS', { infer: true });
+  }
+
+  get rateLimitEnabled(): boolean {
+    return this.config.get('RATE_LIMIT_ENABLED', { infer: true });
   }
 
   get corsOrigins(): string[] {

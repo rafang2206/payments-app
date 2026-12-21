@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { Outlet, createRootRoute } from '@tanstack/react-router'
 
+import { AppShell } from '#/shared/ui'
 import '../styles.css'
 
 // Devtools are only fetched in development: they never reach tests or the
@@ -16,13 +17,13 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   return (
-    <>
+    <AppShell>
       <Outlet />
       {Devtools && (
         <Suspense fallback={null}>
           <Devtools />
         </Suspense>
       )}
-    </>
+    </AppShell>
   )
 }

@@ -46,39 +46,39 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ✅ Hecho |
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ✅ Hecho |
 | B6 | Endpoints de productos y stock | B5 | ✅ Hecho |
-| B7 | Endpoints de clientes y entregas | B5 | 🟦 En progreso |
-| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ⬜ Pendiente |
+| B7 | Endpoints de clientes y entregas | B5 | ✅ Hecho |
+| B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ✅ Hecho |
 
 ### Fase 2 — Flujo de pago en el backend
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ⬜ Pendiente |
-| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ⬜ Pendiente |
-| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ⬜ Pendiente |
-| B12 | `GET /transactions/:id` con sincronización del estado | B11 | ⬜ Pendiente |
-| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ⬜ Pendiente |
-| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ⬜ Pendiente |
+| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ✅ Hecho |
+| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ✅ Hecho |
+| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ✅ Hecho |
+| B12 | `GET /transactions/:id` con sincronización del estado | B11 | ✅ Hecho |
+| B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ✅ Hecho |
+| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ✅ Hecho |
 
 ### Fase 3 — Frontend del checkout
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| F3 | Layout mobile-first, design tokens y componentes base | F1 | ⬜ Pendiente |
-| F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ⬜ Pendiente |
-| F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ⬜ Pendiente |
-| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ⬜ Pendiente |
-| F7 | Pantalla 3: resumen en backdrop | F5 | ⬜ Pendiente |
-| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ⬜ Pendiente |
-| F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ⬜ Pendiente |
-| F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ⬜ Pendiente |
-| F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ⬜ Pendiente |
+| F3 | Layout mobile-first, design tokens y componentes base | F1 | ✅ Hecho |
+| F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ✅ Hecho |
+| F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ✅ Hecho |
+| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ✅ Hecho |
+| F7 | Pantalla 3: resumen en backdrop | F5 | ✅ Hecho |
+| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ✅ Hecho |
+| F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ✅ Hecho |
+| F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ✅ Hecho |
+| F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ✅ Hecho |
 
 ### Fase 4 — Calidad
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | ⬜ Pendiente |
+| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | 🟦 En progreso |
 | F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ⬜ Pendiente |
 
 ### Fase 5 — Despliegue y entrega
@@ -233,6 +233,14 @@ Implementación:
 - La llave privada y los secretos nunca aparecen en logs ni en respuestas.
 - Tests con el cliente HTTP simulado.
 
+Implementación:
+- Módulo `payment-gateway` con el puerto `PaymentGatewayPort` (`getAcceptanceTokens`, `createCardPayment`, `findTransaction`) y el adaptador `HttpPaymentGateway` sobre `GatewayHttpClient`, que usa el `fetch` nativo de Node, sin dependencias nuevas.
+- Tokens de aceptación con `GET /merchants/info` y la llave pública en la cabecera `x-merchant-public-key`. La variante `/merchants/:llave_publica` dejó de estar disponible el 31 de octubre de 2026.
+- `POST /transactions` y `GET /transactions/:id` con la llave privada (`Authorization: Bearer`). La firma es el SHA-256 en hexadecimal de referencia + monto en centavos + moneda + secreto de integridad. Los datos del cliente y la dirección de envío son opcionales en el puerto.
+- Cada llamada tiene un timeout (`PAYMENT_TIMEOUT_MS`, 10 s por defecto). Las respuestas se validan con Zod, y un estado desconocido se trata como respuesta inválida. Los fallos se traducen a `ExternalServiceError` con códigos `PAYMENT_GATEWAY_*`.
+- Sin reintentos automáticos: crear una transacción no es idempotente, y B10 decide cuándo volver a consultar.
+- Los logs nunca incluyen cabeceras, cuerpos, llaves, tokens de tarjeta ni datos personales; un test lo comprueba.
+
 ### Fase 2
 
 **B9 — Crear la transacción PENDING**
@@ -243,6 +251,13 @@ Implementación:
 - Guarda la transacción con una referencia única y crea la entrega en `PENDING`.
 - Devuelve 201 con el id, la referencia y el desglose de montos.
 
+Implementación:
+- `Transaction.open` calcula los montos en el dominio; las tarifas y la duración de la reserva llegan al caso de uso como `CheckoutSettings`, desde la configuración.
+- La reserva es un único `UPDATE products SET reserved_stock = reserved_stock + :cantidad WHERE id = :id AND stock - reserved_stock >= :cantidad`, dentro de la misma transacción de base de datos que inserta la transacción, la reserva y la entrega. Si no actualiza ninguna fila, no se guarda nada y responde 409 `INSUFFICIENT_STOCK`. El e2e lanza 8 compras simultáneas sobre 5 unidades: 5 responden 201, 3 responden 409 y `stock` no cambia.
+- La referencia es `TX-` más un UUID sin guiones, para que no se repita en una cuenta de sandbox compartida.
+- Máximo 10 unidades por compra. El body rechaza montos, estado o referencia (`z.strictObject`).
+- Riesgo pendiente: sin autenticación, cualquiera puede abrir compras y bloquear stock hasta que venzan las reservas. Lo mitigan la liberación de reservas vencidas y el rate limiting (B14).
+
 **B10 — Procesar el pago**
 - `POST /transactions/:id/payment` recibe el token de la tarjeta, las cuotas y los tokens de aceptación.
 - Comprueba que la reserva siga `ACTIVE` y no haya vencido; si no, responde 409 sin llamar a la pasarela. Desde que la transacción se envía, la reserva ya no caduca.
@@ -250,13 +265,26 @@ Implementación:
 - Llama a la pasarela y consulta el estado durante un tiempo acotado; si sigue pendiente, responde con `PENDING` y el frontend continúa consultando con B12.
 - Es idempotente: una transacción que ya no está en `PENDING`, o que ya tiene id externo, no se vuelve a cobrar (409).
 
+Implementación:
+- Nueva columna `transactions.payment_requested_at` (migración `AddTransactionPaymentRequestedAt`). Antes de llamar a la pasarela, un `UPDATE` condicionado la marca solo si la transacción sigue `PENDING`, nunca se envió y su reserva está `ACTIVE` y vigente. Probado con 5 peticiones simultáneas: una responde 200, las demás 409, y la pasarela recibe una sola llamada.
+- Si la pasarela rechaza la petición (4xx), no creó nada: se libera la marca y el comprador puede reintentar. Tras un timeout o un 5xx la marca se mantiene, porque el pago pudo crearse: no se vuelve a enviar.
+- Se envía el total calculado en B9 con la firma de integridad, el email, el nombre y el teléfono del cliente y la dirección de entrega. El token de la tarjeta no se guarda ni se registra; un e2e revisa todas las tablas.
+- Se guarda el id externo y se consulta el estado hasta 5 veces cada 1,5 s (puerto `Delay`). Responde 200 con el último estado de la pasarela. Persistir el estado final y mover el stock es B11.
+- Pendiente para B12 y B13: la liberación de reservas vencidas debe excluir las transacciones con `payment_requested_at`. Una transacción marcada sin id externo (timeout al crear) solo se resuelve con el webhook (B13), que trae la referencia.
+
 **B11 — Finalizar la transacción**
 - Si el pago queda `APPROVED`: reduce el stock (`stock -= cantidad` y `reservedStock -= cantidad`), la reserva pasa a `CONSUMED` y la entrega a `ASSIGNED`.
 - Si queda `DECLINED`, `ERROR` o `VOIDED`: libera la reserva (`reservedStock -= cantidad`, reserva `RELEASED`) sin tocar el `stock`, y la entrega pasa a `CANCELLED`.
 - Todo ocurre en una transacción de base de datos.
 - Es idempotente: solo actúa sobre reservas `ACTIVE`, así que finalizar dos veces no reduce ni libera dos veces.
-- Todo ocurre en una transacción de base de datos.
 - Tests de cada camino del flujo ROP.
+
+Implementación:
+- `settlementFor(estado)` en el dominio decide el efecto: `APPROVED` consume la reserva, baja `stock` y `reservedStock` juntos y asigna la entrega; `DECLINED`, `ERROR` y `VOIDED` liberan la reserva (solo baja `reservedStock`) y cancelan la entrega. `PENDING` no cambia nada.
+- El repositorio lo aplica en una transacción de base de datos que bloquea la fila de la transacción (`pessimistic_write`). Si ya no está `PENDING`, no hace nada. Las unidades solo se mueven si la reserva pasó de `ACTIVE` en esa misma operación.
+- Nueva columna `transactions.status_message` (migración `AddTransactionStatusMessage`) con la explicación de la pasarela, por ejemplo «Fondos insuficientes», para la pantalla de estado final.
+- El pago (B10) finaliza en cuanto la pasarela da un estado final, así que su respuesta refleja lo guardado.
+- Los e2e prueban cada estado, la repetición (incluso con un estado distinto) y 5 finalizaciones concurrentes: el stock se mueve una sola vez.
 
 **B12 — Consultar transacción**
 - `GET /transactions/:id` devuelve el estado, el desglose y la entrega.
@@ -265,9 +293,23 @@ Implementación:
 - Una tarea programada (`@nestjs/schedule`) aplica esa misma liberación a todas las reservas vencidas, para que las unidades vuelvan a estar disponibles aunque nadie consulte la transacción.
 - Sirve para que el frontend retome el flujo tras recargar.
 
+Implementación:
+- `GET /transactions/:id` devuelve la misma forma que `POST /transactions`, más `statusMessage` y `updatedAt`. Una compra final se devuelve tal cual, sin llamar a la pasarela.
+- Si está `PENDING` con id externo, lee el estado de la pasarela y lo aplica con `FinalizeTransactionUseCase` (B11). Si la pasarela no responde, devuelve lo guardado y la siguiente consulta lo reintenta.
+- Si nunca se pidió el pago y la reserva venció, `ExpireReservationsUseCase` la marca `ERROR` con un mensaje que lo explica, libera las unidades y cancela la entrega. Una compra con `payment_requested_at` nunca se vence, porque el pago pudo crearse.
+- `ReservationExpiryJob` (`@nestjs/schedule`) aplica lo mismo cada minuto, a un máximo de 100 compras por ejecución, sin solaparse.
+- Limitación: una compra cuyo envío agotó el tiempo queda `PENDING` sin id externo; solo el webhook (B13), que trae la referencia, puede resolverla.
+
 **B13 — Webhook (opcional)**
 - `POST /webhooks/payments` valida el checksum del evento con el secreto de eventos.
 - Reutiliza B11 y es idempotente ante eventos repetidos.
+
+Implementación:
+- El checksum es el SHA-256 de los valores de `signature.properties` (leídos del propio evento, nunca fijos), el `timestamp` y el secreto de eventos. Se compara en tiempo constante, sin distinguir mayúsculas, con `signature.checksum` y con la cabecera `X-Event-Checksum` si llega. Un evento mal formado o con otra firma responde 400 y no cambia nada.
+- `transaction.updated` se aplica a la transacción con esa referencia: se guarda el id externo si faltaba, lo que resuelve los pagos cuyo envío agotó el tiempo en B10, y se finaliza con B11.
+- Todo evento verificado responde 200, para que la pasarela no reintente, incluso si no cambia nada: otros tipos de evento, referencias ajenas (la cuenta de sandbox puede ser compartida) o un monto distinto del calculado, cuyo estado no se aplica.
+- No se usa `@nestjs/webhooks`: verifica firmas HMAC del cuerpo crudo, y la pasarela usa otro esquema.
+- Para recibir eventos en el despliegue hay que registrar la URL `/webhooks/payments` en el panel de la pasarela (sandbox).
 
 **B14 — API robusta y segura (OWASP)**
 - Swagger en `/docs`, también disponible en el despliegue.
@@ -276,6 +318,15 @@ Implementación:
 - Helmet, CORS restringido al dominio del front, rate limiting, límite de tamaño del body y logs sin datos sensibles.
 - `GET /health` para el balanceador o el servicio de despliegue.
 
+Implementación:
+- `configureApp` aplica Helmet, CORS con los métodos y orígenes permitidos, un body de 10 kB como máximo, `trust proxy` (`TRUST_PROXY_HOPS`) y Swagger en `/docs` y `/docs-json`. Swagger documenta las rutas y los esquemas de Zod sin decoradores extra.
+- `HttpExceptionFilter` unifica los errores en `{ statusCode, code, message }`, incluidos los 404 de rutas, los JSON mal formados, el 413 y el 429, y nunca devuelve trazas.
+- Rate limiting por IP: 100 peticiones por minuto, 10 para crear y pagar compras (mitiga el bloqueo de stock sin autenticación) y sin límite para el webhook y los health checks.
+- `GET /health` (liveness, sin base de datos) y `GET /ready` (readiness con ping a PostgreSQL), con `@nestjs/terminus`. Tras `SIGTERM`, `/ready` responde 503 durante 2 s antes de cerrar.
+- `main.ts`: logs en JSON en producción, `enableShutdownHooks` y `keepAliveTimeout` de 65 s, más largo que el del balanceador de AWS.
+- Se eliminaron `AppController` y `AppService`, ejemplos del generador.
+- Verificado con el build de producción: cabeceras, 429 con `Retry-After`, Swagger UI sin errores de CSP y apagado limpio.
+
 ### Fase 3
 
 **F3 — Base de UI**
@@ -283,10 +334,23 @@ Implementación:
 - Design tokens (colores, espaciado, tipografía) en Tailwind; flexbox y grid.
 - Componentes base: Button, Input, Modal, Backdrop, Spinner y Badge.
 
+Implementación:
+- Tokens semánticos en `@theme` de Tailwind (`src/styles.css`): colores de marca, texto, superficies, bordes y estados, radios, sombras y animaciones. Todos los pares de texto y fondo superan el contraste AA (4.5:1).
+- `AppShell` monta la cabecera, la columna de contenido y el pie con el aviso de sandbox en la ruta raíz. El documento pasa a `lang="es"`.
+- Componentes en `src/shared/ui/`, accesibles desde el inicio: campos con etiqueta y errores anunciados, botones con estado de carga que impide el doble envío, `Spinner` anunciado y un `Modal` que atrapa el foco, cierra con Escape, bloquea el scroll y devuelve el foco. En móvil el modal es una hoja inferior.
+- Verificado en el navegador a 375 × 667 (sin desbordes horizontales) y en escritorio a 1280 × 800.
+
 **F4 — Pantalla de producto**
 - Lista los productos del seed y muestra la imagen, el nombre, la descripción, el precio en COP y las unidades disponibles (`availableStock`).
 - Botón «Pagar con tarjeta de crédito» que abre el modal; deshabilitado si no hay unidades disponibles.
 - Estados de carga y de error.
+
+Implementación:
+- `ProductsScreen` (ruta `/`) carga el catálogo al entrar, siempre fresco porque el stock pudo cambiar. Mientras carga anuncia «Cargando productos» y muestra tarjetas esqueleto; si ya tenía productos, los muestra mientras los refresca. Un fallo muestra un aviso con «Reintentar» y distingue la falta de conexión; un catálogo vacío lo dice.
+- `ProductCard`: imagen WebP de 800 × 800 con `loading="lazy"` (4:3 en móvil para que el botón quepa en pantalla, cuadrada desde `sm`), nombre, descripción, precio en COP y `StockBadge` (disponibles, últimas unidades a partir de 3 o agotado). Sin unidades, el botón se deshabilita.
+- «Pagar con tarjeta de crédito» despacha `checkoutStarted` con cantidad 1 y lleva el flujo al paso `details`, donde F5 abre el modal.
+- Capa HTTP: `apiRequest` y `ApiError` (`src/shared/lib/http.ts`), `fetchProducts` valida la respuesta y el thunk `loadProducts` no lanza una segunda carga mientras otra está en curso. `formatCop` formatea los centavos.
+- Verificado en el navegador contra la API real con el seed, a 375 × 667 y 1280 × 800.
 
 **F5 — Modal de tarjeta y entrega**
 - Número de tarjeta con validación Luhn, formato por grupos y logo de VISA o Mastercard según el número.
@@ -294,33 +358,102 @@ Implementación:
 - Datos del cliente y de la entrega: nombre, email, teléfono, dirección, ciudad y región.
 - Errores por campo; el botón de continuar está deshabilitado mientras el formulario no sea válido.
 
+Implementación:
+- `CheckoutDetailsModal` se abre con el paso `details` sobre la pantalla de producto, con el producto y la cantidad arriba, y tres secciones: tarjeta, tus datos y entrega.
+- Tarjeta (`src/shared/lib/card.ts`): solo VISA (13, 16 o 19 dígitos) y Mastercard (51-55 y 2221-2720, 16 dígitos), con Luhn; el número se agrupa de 4 en 4 y muestra el logo de la marca. Vencimiento `MM/AA` válido hasta el último día del mes y como mucho 20 años adelante, CVC de 3 dígitos, titular con letras (5 a 60 caracteres) y de 1 a 36 cuotas.
+- Cliente y entrega (`detailsForm.ts`) con los mismos límites que el backend; el código postal es opcional.
+- Los errores aparecen al salir de cada campo, y «Continuar» está deshabilitado hasta que todo es válido. Los campos tienen `autocomplete` e `inputMode` para el autocompletado y el teclado del teléfono.
+- Al continuar, el cliente y la entrega pasan al store (y a `localStorage`) y el flujo va a `summary`; los datos de la tarjeta nunca salen del estado local del formulario. Al recargar, el modal se reabre con el cliente y la entrega, pero la tarjeta vacía. Un checkout restaurado cuyo producto ya no existe se cierra.
+- La tokenización (F6) se hace al continuar.
+- Verificado en el navegador a 375 × 667 y 1280 × 800 con la tarjeta pública de prueba de VISA.
+
 **F6 — Tokenización**
 - Se obtienen los tokens de aceptación del comercio y se muestran los enlaces a sus términos para que el usuario los acepte.
 - La tarjeta se tokeniza directamente contra la pasarela con la llave pública.
 - El token, la marca y los últimos 4 dígitos (para mostrarlos en el resumen) solo existen en memoria; el formulario se limpia al tokenizar.
 
+Implementación:
+- Los contratos se piden al backend con `GET /payment-terms`. El backend los obtiene de la pasarela (`GET /merchants/info`, con el puerto `PaymentGatewayPort` de B8), porque la pasarela no permite esa llamada desde el navegador: su respuesta a la consulta previa de CORS no trae cabeceras. El backend devuelve solo el token y el enlace de cada contrato; si la pasarela falla, responde 502.
+- La llave RSA con la que se cifra la tarjeta también viene del backend (`GET /card-encryption-key`, que la pide a `GET /tokens/keys/tokenization`): la respuesta de la pasarela no trae cabeceras CORS. Es una llave pública, así que exponerla no tiene riesgo.
+- La tarjeta se cifra en el navegador como JWE (`RSA-OAEP-256` + `A256GCM`, con WebCrypto y sin librerías, en `#/shared/lib/jwe`) y se envía directa a la pasarela, a `POST /tokens/cards`, que sí permite CORS (`features/card/paymentGatewayApi.ts`, solo con la llave pública). Es lo que recomienda la documentación de la pasarela. La tarjeta nunca pasa por el backend. El número nunca viaja en claro, ni siquiera dentro de HTTPS.
+- Los contratos (política de uso y tratamiento de datos personales) se cargan al abrir el modal (`paymentTermsApi.ts`), en un slice en memoria (`paymentTerms`), con estado de carga y error con «Reintentar». Cada uno tiene su casilla con el enlace a su documento, que abre en otra pestaña. «Continuar» exige aceptar los dos.
+- Al continuar, `submitDetails` tokeniza la tarjeta y guarda en `card` el token, la marca, los últimos 4 dígitos, las cuotas y los dos tokens de aceptación. Solo entonces pasa el cliente y la entrega al store y va a `summary`. Los datos de la tarjeta son un argumento del thunk y no entran al store. Al cerrarse el modal, el formulario desaparece con ellos.
+- Mientras se verifica, el botón muestra «Verificando tarjeta…» y el modal no se puede cerrar. Si la pasarela rechaza la tarjeta, no responde o no hay red, aparece el mensaje y el formulario conserva lo escrito.
+- Las respuestas de la pasarela se validan (tokens no vacíos, enlaces `https://`, últimos 4 dígitos). Nada de esto se registra en logs.
+- Verificado en el navegador a 375 × 667 contra una pasarela simulada en la página, que descifró el JWE con su llave privada. `localStorage` solo guarda el cliente y la entrega. Falta probarlo contra el sandbox real, que necesita la llave pública en `apps/frontend/.env`.
+
 **F7 — Resumen en backdrop**
 - Muestra el monto del producto, la tarifa base, la tarifa de envío y el total, siguiendo el patrón backdrop de Material.
 - Permite volver atrás para editar o pagar.
+
+Implementación:
+- Los montos vienen del servidor con `POST /transactions/quote` (`productId`, `quantity`), que calcula el desglose sin crear ni reservar nada. Usa la misma función que la compra (`purchaseAmounts`, en el dominio de transacciones), así que el resumen y el cobro no pueden diferir en el cálculo. Responde 409 `INSUFFICIENT_STOCK` si ya no hay unidades suficientes y 404 si el producto no existe. La transacción, con su reserva, se crea al pagar (F8).
+- `CheckoutSummary` es la capa frontal de un backdrop sobre la página de productos atenuada: una hoja inferior en móvil y una tarjeta centrada en escritorio. Muestra el producto y la cantidad; el desglose (producto, tarifa base, envío y total); la tarjeta, solo con la marca, los últimos 4 dígitos y las cuotas; y la entrega.
+- La cotización vive en un slice en memoria (`quote`) y se vuelve a pedir si cambia el producto o la cantidad. Mientras carga se anuncia «Calculando el total». Si falla, se ofrece «Reintentar», o «Volver a los productos» si ya no hay stock.
+- «Pagar {total}» se habilita cuando llega la cotización; el pago se conecta en F8. «Editar datos» vuelve al formulario con el cliente y la entrega, y la tarjeta se escribe de nuevo. La X cierra el checkout.
+- Al recargar en el resumen, el token de la tarjeta ya no existe (solo vive en memoria), así que el flujo vuelve al formulario con el cliente y la entrega. Un resumen restaurado cuyo producto ya no existe se cierra.
+- Verificado en el navegador a 375 × 667 con el backend real y el sandbox para los términos y la llave de cifrado; solo la tokenización estaba simulada.
 
 **F8 — Integración del pago**
 - Al pulsar pagar: crea o actualiza el cliente (B7), crea la transacción (B9) y lanza el pago (B10).
 - Si el estado sigue en `PENDING`, consulta B12 hasta obtener un estado final.
 - Bloquea el botón para evitar dobles envíos y muestra el estado de procesamiento.
 
+Implementación:
+- El thunk `payPurchase` (`features/transaction/paymentThunks.ts`) guarda el cliente (`POST /customers`), crea la transacción `PENDING`, que reserva las unidades (`POST /transactions`), y paga una sola vez con el token (`POST /transactions/:id/payment`). Las llamadas están en `transactionApi.ts`, que valida cada respuesta y traduce `productAmountInCents` a `productInCents`.
+- Tras enviar el pago, la transacción persistida queda marcada con `paymentSent` y el token de la tarjeta y los de aceptación se borran de memoria (`cardTokenSpent`). Se conservan la marca, los últimos 4 dígitos y las cuotas para el resumen. Una transacción con `paymentSent` nunca se vuelve a pagar: solo se consulta su estado.
+- Si el estado sigue en `PENDING`, se consulta `GET /transactions/:id` cada 3 s, hasta 20 veces. Una lectura fallida se reintenta en la siguiente. Con un estado final se guarda junto a su `statusMessage` y se pasa al paso `result` (F9). Si se agotan los intentos, el resumen avisa de que el pago sigue en proceso y ofrece «Consultar de nuevo», nunca «Pagar».
+- Errores. Antes de pagar (sin stock, sin red u otro fallo) no se ha cobrado nada, así que se puede reintentar con la misma tarjeta. Si la pasarela rechaza el token (`PAYMENT_GATEWAY_REJECTED`), se vuelve al formulario con el aviso para escribir la tarjeta de nuevo. La transacción sin pagar se descarta en el frontend, y su reserva vence sola en el backend. Con `RESERVATION_EXPIRED` se puede pagar de nuevo. Cuando el pago pudo llegar a la pasarela (sin red, timeout, respuesta inválida, 5xx o `TRANSACTION_ALREADY_PROCESSED`), se consulta su estado en lugar de repetirlo.
+- Mientras se procesa, el botón muestra «Procesando pago…». Además desaparece «Editar datos» y el modal no se puede cerrar. El progreso (`payment`) vive en memoria.
+- Al recargar con un pago enviado y aún `PENDING`, `ProductsScreen` mantiene el resumen bloqueado y retoma la consulta (`resumePayment`) en vez de pedir la tarjeta. `STORAGE_VERSION` pasó a 2 por los campos nuevos de la transacción (`statusMessage`, `paymentSent`).
+- Verificado en el navegador a 375 × 667 contra el backend local y el sandbox real, con la tarjeta de prueba: cotización, tokenización, cliente, transacción y pago. La pasarela respondió 422 por la firma de integridad, porque el `.env` local tiene un secreto de relleno. El frontend mostró el aviso y volvió al formulario sin cobrar. Falta repetir la prueba con el secreto de integridad real para ver un `APPROVED` o un `DECLINED`.
+
 **F9 — Resultado**
 - Pantalla de aprobado o rechazado con el número de transacción, la referencia y el monto.
 - Botón para volver al producto, que recarga el stock actualizado y limpia el estado del checkout.
+
+Implementación:
+- `PaymentResult` (`features/transaction/PaymentResult.tsx`) se abre sobre la página de productos con el paso `result`, como capa frontal del mismo backdrop. Muestra un icono, la etiqueta del estado (aprobado, rechazado, error, anulado o en proceso), un mensaje para el cliente y, si no fue aprobado, el motivo que dio la pasarela (`statusMessage`).
+- Muestra el total, la referencia y el número de transacción, todos del backend. Además muestra el producto y la cantidad si el producto sigue en el catálogo, la tarjeta (marca y últimos 4 dígitos) mientras siga en memoria, y la dirección de entrega si el pago fue aprobado. Tras recargar, la tarjeta ya no aparece.
+- «Volver a los productos», la X y Escape lanzan `finishPurchase`, que hace `checkoutReset` (limpia el checkout, la tarjeta, la transacción, el progreso del pago y la cotización) y vuelve a pedir el catálogo, así que la pantalla 5 muestra el stock tras la compra.
+- El resultado está persistido: sobrevive a una recarga. Si se restaura el paso `result` sin su transacción, se vuelve al catálogo.
+- `Button` acepta `ref`, para enfocar «Volver a los productos» al abrir.
+- Verificado en el navegador a 375 × 667 contra el backend local y el sandbox real con la tarjeta de prueba: pago `APPROVED`, el resultado se mantuvo tras recargar, y al volver el catálogo mostró el stock reducido en una unidad, igual que `stock - reservedStock` en la base de datos.
 
 **F10 — Resiliencia**
 - Al recargar se restaura el paso actual.
 - Si hay una transacción `PENDING`, se reanuda la consulta de estado en lugar de cobrar de nuevo.
 - Como la tarjeta no se persiste, si se recarga antes de pagar el usuario vuelve a la pantalla 2 con los datos del cliente y de la entrega ya rellenados, y solo vuelve a introducir la tarjeta.
 
+Implementación:
+- Lo que ya cubrían F2, F7, F8 y F9: el paso, el cliente, la entrega y la transacción se restauran desde `localStorage`. En el resumen sin token se vuelve al formulario relleno (solo falta la tarjeta). Un pago enviado y `PENDING` se sigue consultando, y el resultado se mantiene.
+- **Recargar mientras se paga.** La transacción se marca con `paymentSent` **antes** de enviar el pago, no al recibir la respuesta. Antes, una recarga en ese intervalo devolvía al formulario, y el siguiente «Pagar» abría otra transacción: si el primer pago había llegado a la pasarela, se cobraba dos veces. Ahora se retoma la consulta de esa transacción.
+- **Un pago que nunca salió.** `GET /transactions/:id` devuelve `paymentSent` (en el backend, `wasSentToGateway`: tiene id externo o `payment_requested_at`). Si la consulta dice `PENDING` y `paymentSent: false`, no se cobró nada: la transacción vuelve a poder pagarse y el formulario lo avisa («Tu pago no llegó a enviarse…»). Si la API no envía el campo, el pago cuenta como enviado.
+- **Reutilizar la compra sin pagar.** La transacción guarda `purchaseKey` (producto, cantidad, cliente y entrega, con `purchaseKeyOf`). Una compra `PENDING` sin pagar se paga de nuevo con la nueva tarjeta si la clave coincide, sin abrir otra, así las unidades no se reservan dos veces (con el último ejemplar, la segunda compra habría fallado por falta de stock). Pasa tras una recarga, tras «Tu pago no llegó a enviarse», tras una tarjeta rechazada por la pasarela (el backend libera la marca con un 4xx) o tras una petición rechazada. Si cambió algo de lo comprado, se abre otra y la anterior vence sola a los `RESERVATION_TTL_MINUTES`. Con `RESERVATION_EXPIRED` o `TRANSACTION_NOT_FOUND` se descarta.
+- **Contratos de un solo uso.** Los tokens de aceptación de la pasarela sirven para un solo pago. El frontend pedía los contratos una vez por sesión, así que la segunda compra sin recargar fallaba con `422 INPUT_VALIDATION_ERROR (acceptance_token)` (502 `PAYMENT_GATEWAY_REJECTED` en la API). Ahora `paymentTerms` se vacía cuando un pago usa el token (`cardTokenSpent`) y al terminar el flujo, y el formulario pide contratos nuevos.
+- `STORAGE_VERSION` pasa a 3 por el campo nuevo de la transacción.
+- Verificado en el navegador a 375 × 667 contra el backend local y el sandbox real con la tarjeta de prueba:
+  - Recarga en el resumen: el formulario volvió con el cliente y la entrega, y sin tarjeta.
+  - Recarga 0,9 s después de pulsar «Pagar»: el resumen volvió bloqueado en «Procesando pago…» y terminó en «Pago aprobado», con una sola transacción en la base de datos.
+  - Dos compras seguidas sin recargar: la primera con la tarjeta de aprobación y la segunda con la de rechazo. Terminaron en `APPROVED` y `DECLINED`; la rechazada mostró el motivo del sandbox y liberó su reserva, sin errores de validación en la pasarela.
+  - Compra abierta y guardada como enviada sin haberse pagado: volvió al formulario con el aviso, y al pagar se cobró esa misma transacción sin crear otra. El stock bajó una unidad por compra y no quedaron reservas colgadas.
+
 **F11 — Pulido**
 - Probado en Chrome, Safari y Firefox, en móvil y en escritorio.
 - Imágenes en WebP o AVIF con `loading="lazy"`, dimensiones fijas y sin desbordes en ninguna pantalla.
 - Accesibilidad: etiquetas, foco gestionado dentro del modal y contraste suficiente.
+
+Implementación:
+- **Revisión en Chromium** a 320, 375, 768 y 1280 px de ancho, en las cuatro pantallas (catálogo, formulario, resumen y resultado), con datos largos (nombre de 50 caracteres, email de 47, dirección de 55). Un script en la página buscó elementos fuera de la pantalla, campos sin etiqueta, botones y enlaces sin nombre, imágenes sin `alt`, objetivos táctiles de menos de 24 px y el orden de los títulos. Además se comprobaron la trampa de foco (Tab y Shift+Tab), `aria-modal`, el título enlazado, el bloqueo del scroll y la vuelta del foco al cerrar.
+- **Contraste:** todos los pares de texto y fondo de los tokens cumplen AA (4.5:1). El más justo es `warning` sobre `warning-soft` (4.51). El único por debajo, `subtle` sobre `line` (3.86), solo se usa en estados deshabilitados, que la norma exime.
+- **Corregido:**
+  - El modal se monta en un portal, hermano de `#app`, pero la página de fondo seguía accesible. Ahora `Modal` marca `inert` a los demás hijos de `body` mientras está abierto y lo quita al cerrar; lo que ya era `inert` se queda así. `aria-modal` no basta en todos los lectores (VoiceOver en Safari puede leer el fondo).
+  - Un email largo quedaba cortado en el resumen a 320 px. La entrega del resumen y los valores del resultado usan `wrap-anywhere`: el texto se parte solo cuando no cabe. Antes el resultado usaba `break-all`, que partía cualquier palabra.
+  - El nombre del producto en el formulario y en el resumen ocupa hasta dos líneas (`line-clamp-2`) en vez de cortarse con «…».
+  - Las miniaturas del formulario y del resumen llevan `loading="lazy"` y `decoding="async"`, como las del catálogo.
+  - La imagen de la primera tarjeta es la más grande de la pantalla al cargar (LCP): usa `loading="eager"` y `fetchpriority="high"`, y el resto sigue en `lazy`. Pedirla en diferido retrasaba el primer pintado.
+  - Se añadió el favicon (`public/favicon.svg`); antes `/favicon.ico` devolvía la página.
+- **Ya cumplía:** imágenes WebP de 800 × 800 (de 7 a 12 KB) con `width` y `height`; campos con etiqueta y texto de 16 px; casillas con un área táctil de 280 × 52 px; botones de 44 y 48 px; `lang="es"`; y hojas inferiores con `max-h-[92dvh]` y el margen inferior seguro de iOS.
 
 ### Fase 4
 
@@ -328,6 +461,12 @@ Implementación:
 - Los tests se escriben dentro de cada tarea; estas tareas cierran los huecos que queden.
 - Cobertura por encima del 80 % en sentencias, ramas, funciones y líneas.
 - Captura o tabla de resultados para el README.
+
+Implementación B15:
+- El backend ya estaba por encima del umbral, porque cada tarea incluyó sus tests: 99,35 % de sentencias, 100 % de ramas, 100 % de funciones y 99,31 % de líneas, con 418 tests unitarios y 97 e2e.
+- Las únicas líneas sin cubrir son los tokens de inyección de los puertos, que solo usan los módulos de Nest. No se excluyen ni se cubren con tests artificiales: su peso en el total es mínimo y los e2e los recorren.
+- El umbral del 80 % en las cuatro métricas ya estaba en `jest.config.ts` y en el CI (I2).
+- La tabla de resultados está en la sección «Tests y cobertura» de `apps/backend/README.md`.
 
 ### Fase 5
 
