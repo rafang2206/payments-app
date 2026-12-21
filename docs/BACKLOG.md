@@ -58,13 +58,13 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ✅ Hecho |
 | B12 | `GET /transactions/:id` con sincronización del estado | B11 | ✅ Hecho |
 | B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ✅ Hecho |
-| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | 🟦 En progreso |
+| B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ✅ Hecho |
 
 ### Fase 3 — Frontend del checkout
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| F3 | Layout mobile-first, design tokens y componentes base | F1 | ⬜ Pendiente |
+| F3 | Layout mobile-first, design tokens y componentes base | F1 | 🟦 En progreso |
 | F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ⬜ Pendiente |
 | F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ⬜ Pendiente |
 | F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ⬜ Pendiente |
@@ -333,6 +333,12 @@ Implementación:
 - Diseño mobile-first, con referencia mínima en el iPhone SE 2020 (750 × 1334 px, 375 × 667 en CSS), escalando hasta escritorio.
 - Design tokens (colores, espaciado, tipografía) en Tailwind; flexbox y grid.
 - Componentes base: Button, Input, Modal, Backdrop, Spinner y Badge.
+
+Implementación:
+- Tokens semánticos en `@theme` de Tailwind (`src/styles.css`): colores de marca, texto, superficies, bordes y estados, radios, sombras y animaciones. Todos los pares de texto y fondo superan el contraste AA (4.5:1).
+- `AppShell` monta la cabecera, la columna de contenido y el pie con el aviso de sandbox en la ruta raíz. El documento pasa a `lang="es"`.
+- Componentes en `src/shared/ui/`, accesibles desde el inicio: campos con etiqueta y errores anunciados, botones con estado de carga que impide el doble envío, `Spinner` anunciado y un `Modal` que atrapa el foco, cierra con Escape, bloquea el scroll y devuelve el foco. En móvil el modal es una hoja inferior.
+- Verificado en el navegador a 375 × 667 (sin desbordes horizontales) y en escritorio a 1280 × 800.
 
 **F4 — Pantalla de producto**
 - Lista los productos del seed y muestra la imagen, el nombre, la descripción, el precio en COP y las unidades disponibles (`availableStock`).
