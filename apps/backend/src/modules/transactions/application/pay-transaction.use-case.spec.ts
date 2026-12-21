@@ -67,6 +67,7 @@ const setup = () => {
     recordExternalId: jest.fn().mockResolvedValue(ok(undefined)),
     finalize: jest.fn(),
     findExpiredUnsent: jest.fn(),
+    findByReference: jest.fn(),
   } satisfies jest.Mocked<TransactionRepository>;
   const customers = {
     findById: jest.fn().mockResolvedValue(ok(customer)),

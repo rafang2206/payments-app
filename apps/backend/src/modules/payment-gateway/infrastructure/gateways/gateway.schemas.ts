@@ -23,3 +23,25 @@ export const transactionResponseSchema = z.object({
     status_message: z.string().nullish(),
   }),
 });
+
+/** The envelope of every event the gateway sends to the webhook. */
+export const eventEnvelopeSchema = z.object({
+  event: z.string().min(1),
+  data: z.record(z.string(), z.unknown()),
+  signature: z.object({
+    properties: z.array(z.string().min(1)).min(1),
+    checksum: z.string().regex(/^[0-9a-fA-F]{64}$/),
+  }),
+  timestamp: z.int().nonnegative(),
+});
+
+/** `data` of a `transaction.updated` event. */
+export const transactionEventSchema = z.object({
+  transaction: z.object({
+    id: z.string().min(1),
+    reference: z.string().min(1),
+    status: z.enum(Object.values(TransactionStatus)),
+    status_message: z.string().nullish(),
+    amount_in_cents: z.int().positive(),
+  }),
+});

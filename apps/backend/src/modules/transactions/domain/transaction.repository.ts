@@ -2,6 +2,7 @@ import { UnexpectedError } from '../../../shared/domain/domain-error';
 import { Result } from '../../../shared/domain/result';
 import { PendingPurchase } from './checkout';
 import { Settlement } from './settlement';
+import { Transaction } from './transaction';
 
 /** Injection token of the `TransactionRepository` port. */
 export const TRANSACTION_REPOSITORY = Symbol('TransactionRepository');
@@ -16,6 +17,11 @@ export interface TransactionRepository {
   createPendingWithReservation(
     purchase: PendingPurchase,
   ): Promise<Result<boolean, UnexpectedError>>;
+
+  /** The transaction with this unique reference, or `null`. */
+  findByReference(
+    reference: string,
+  ): Promise<Result<Transaction | null, UnexpectedError>>;
 
   /** A transaction with its reservation and delivery, or `null`. */
   findPurchase(

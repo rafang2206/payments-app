@@ -1,4 +1,7 @@
-import { ExternalServiceError } from '../../../shared/domain/domain-error';
+import {
+  ExternalServiceError,
+  ValidationError,
+} from '../../../shared/domain/domain-error';
 
 export function paymentGatewayTimeout(): ExternalServiceError {
   return new ExternalServiceError(
@@ -39,5 +42,19 @@ export function paymentGatewayInvalidResponse(): ExternalServiceError {
   return new ExternalServiceError(
     'PAYMENT_GATEWAY_INVALID_RESPONSE',
     'The payment gateway answered with an unexpected body',
+  );
+}
+
+export function invalidPaymentEvent(): ValidationError {
+  return new ValidationError(
+    'INVALID_EVENT',
+    'The event does not have the expected shape',
+  );
+}
+
+export function invalidPaymentEventSignature(): ValidationError {
+  return new ValidationError(
+    'INVALID_EVENT_SIGNATURE',
+    'The event checksum does not match',
   );
 }

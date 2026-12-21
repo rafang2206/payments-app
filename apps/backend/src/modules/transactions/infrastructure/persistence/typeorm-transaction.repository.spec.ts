@@ -375,3 +375,29 @@ describe('TypeOrmTransactionRepository, expiry', () => {
     );
   });
 });
+
+describe('TypeOrmTransactionRepository, findByReference', () => {
+  it('finds a transaction by its reference, or null', async () => {
+    const findOneBy = jest
+      .fn()
+      .mockResolvedValueOnce(
+        TransactionMapper.toPersistence(purchase.transaction),
+      )
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('down'));
+    const repository = new TypeOrmTransactionRepository({
+      manager: { findOneBy },
+    } as unknown as DataSource);
+
+    await expect(repository.findByReference('TX-1')).resolves.toEqual(
+      ok(purchase.transaction),
+    );
+    expect(findOneBy).toHaveBeenCalledWith(TransactionOrmEntity, {
+      reference: 'TX-1',
+    });
+    await expect(repository.findByReference('TX-1')).resolves.toEqual(ok(null));
+    await expect(repository.findByReference('TX-1')).resolves.toEqual(
+      fail(new UnexpectedError()),
+    );
+  });
+});
