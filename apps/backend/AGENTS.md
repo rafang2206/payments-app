@@ -109,6 +109,12 @@ src/
 - Montos siempre enteros en centavos de COP.
 - Las operaciones de stock (reservar, reducir, liberar) son atómicas y van dentro de una transacción de base de datos.
 - Nunca registres en logs el token de tarjeta, las llaves de la pasarela ni datos personales completos.
+- **Pasarela de pagos** (`modules/payment-gateway/`): el resto de la app solo conoce el puerto `PaymentGatewayPort` (token `PAYMENT_GATEWAY`), que exporta `PaymentGatewayModule`.
+  - `GatewayHttpClient` es el único que habla HTTP. Usa el `fetch` de Node, inyectado con el token `FETCH` para simularlo en los tests, y corta cada llamada a los `PAYMENT_TIMEOUT_MS`.
+  - Todo fallo llega como `ExternalServiceError`: `PAYMENT_GATEWAY_TIMEOUT`, `_UNAVAILABLE` (red o 5xx), `_REJECTED` (4xx), `_NOT_FOUND` (404) o `_INVALID_RESPONSE` (el cuerpo no cumple su esquema de Zod).
+  - Sus logs llevan solo la operación, el estado HTTP, el tipo de error y los nombres de los campos rechazados; nunca cabeceras, cuerpos ni valores.
+  - La firma de integridad (`integrity-signature.ts`) se calcula solo en el servidor, con el monto que calculó el servidor.
+  - La tarjeta se tokeniza en el navegador con la llave pública; el backend nunca recibe el número de la tarjeta.
 - Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
 ## Tests

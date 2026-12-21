@@ -31,6 +31,7 @@ describe('AppConfig', () => {
       privateKey: validEnv.PAYMENT_PRIVATE_KEY,
       integritySecret: validEnv.PAYMENT_INTEGRITY_SECRET,
       eventsSecret: validEnv.PAYMENT_EVENTS_SECRET,
+      timeoutMs: 10000,
     });
   });
 
