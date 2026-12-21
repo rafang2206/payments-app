@@ -87,8 +87,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 |---|---|---|---|
 | I3 | Dockerfile del backend | B14 | ✅ Hecho |
 | I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ✅ Hecho |
-| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | 🟦 En progreso |
-| I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ⬜ Pendiente |
+| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ✅ Hecho |
+| I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | 🟦 En progreso |
 | I7 | README final y colección de Postman | I5, I6, B15, F12 | ⬜ Pendiente |
 
 ---
@@ -525,6 +525,25 @@ Implementación:
   - En local, con `--read-only`: la API responde `/ready` y `/products`, y el CLI de migraciones funciona.
 
 **I6 — Frontend en AWS:** S3 y CloudFront con HTTPS y cabeceras de seguridad (CSP, HSTS, X-Content-Type-Options, Referrer-Policy), comprobadas con Mozilla Observatory.
+
+Implementación:
+- **S3:** bucket privado `payments-app-frontend-<cuenta>`, con `BucketOwnerEnforced`, Block Public Access y cifrado AES256. Su política solo deja leer a la distribución del frontend (Origin Access Control con SigV4) y rechaza las peticiones sin TLS.
+- **CloudFront:**
+  - `redirect-to-https`, HTTP/2 y HTTP/3, compresión y la política gestionada `CachingOptimized`.
+  - Las respuestas 403 y 404 de S3 sirven `index.html` con 200, para las rutas del cliente.
+- **Cabeceras** (`response headers policy`):
+  - CSP: `default-src 'self'`, sin `unsafe-inline`; `connect-src` solo a la propia app, la API y el origen de la pasarela para la tokenización; `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` y `form-action` en `'self'`, y `upgrade-insecure-requests`.
+  - HSTS de 2 años con subdominios, `nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: strict-origin-when-cross-origin`.
+  - `Permissions-Policy` sin cámara, micrófono, ubicación, pagos ni USB, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en `same-origin`.
+- El origen de la pasarela para la CSP se lee del parámetro `PAYMENT_API_URL` de SSM, para no escribir su nombre en el repositorio.
+- **CORS de la API:** `CORS_ORIGINS` es la URL del frontend desplegado, más los orígenes extra de `api_cors_origins`, que ahora está vacío por defecto.
+- **Despliegue:** `infra/scripts/deploy-frontend.sh`
+  - Construye con `VITE_API_URL` apuntando a la API desplegada, y con la URL y la llave pública de la pasarela leídas de SSM, que son públicas.
+  - Sube `assets/` con `immutable` por un año y el resto con `max-age=0, must-revalidate`.
+  - Invalida en CloudFront los archivos sin hash.
+- **Verificado antes de desplegar:**
+  - `terraform validate` y un `plan` de solo lectura: 9 recursos nuevos y una revisión nueva de la tarea de la API, por `CORS_ORIGINS`.
+  - En Chrome, el frontend construido contra la API desplegada y servido con la misma CSP completó catálogo, formulario, tokenización con la tarjeta de prueba de sandbox y cotización, sin ninguna violación de CSP en la consola.
 
 **I7 — README final:** arquitectura, modelo de datos, URL pública de Swagger y colección de Postman en `docs/`, resultados de cobertura de ambas apps, URLs desplegadas, decisiones técnicas y uso de IA.
 
