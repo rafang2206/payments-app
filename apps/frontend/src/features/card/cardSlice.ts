@@ -51,6 +51,16 @@ const cardSlice = createSlice({
     cardCleared() {
       return initialCardState
     },
+    /**
+     * The token went to the backend with the payment: it is dropped, with the
+     * accepted contracts. The brand, last four digits and installments stay,
+     * to keep showing which card is being charged.
+     */
+    cardTokenSpent(state) {
+      state.token = null
+      state.acceptanceToken = null
+      state.personalDataAuthToken = null
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(checkoutReset, () => initialCardState)
@@ -61,6 +71,6 @@ const cardSlice = createSlice({
   },
 })
 
-export const { cardTokenized, cardCleared } = cardSlice.actions
+export const { cardTokenized, cardCleared, cardTokenSpent } = cardSlice.actions
 export const { selectCard, selectHasCardToken } = cardSlice.selectors
 export default cardSlice

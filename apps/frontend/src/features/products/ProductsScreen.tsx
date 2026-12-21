@@ -1,6 +1,11 @@
 import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '#/app/hooks'
 import { selectHasCardToken } from '#/features/card/cardSlice'
+import {
+  payPurchase,
+  resumePayment,
+} from '#/features/transaction/paymentThunks'
+import { selectIsPaymentInFlight } from '#/features/transaction/transactionSlice'
 import { CheckoutDetailsModal } from '#/features/checkout/CheckoutDetailsModal'
 import { CheckoutSummary } from '#/features/checkout/CheckoutSummary'
 import {
@@ -34,6 +39,7 @@ export function ProductsScreen() {
     selectProductById(state, checkout.productId),
   )
   const hasCardToken = useAppSelector(selectHasCardToken)
+  const paymentInFlight = useAppSelector(selectIsPaymentInFlight)
 
   // Always fresh on arrival: the stock may have changed since the last visit.
   useEffect(() => {
@@ -48,11 +54,18 @@ export function ProductsScreen() {
   }, [orphaned, dispatch])
 
   // The card token lives only in memory: after a refresh on the summary, the
-  // form asks for the card again (the customer and delivery are kept).
-  const cardLost = checkout.step === 'summary' && !hasCardToken
+  // form asks for the card again (the customer and delivery are kept). Not
+  // once the payment was sent: then its status is followed instead.
+  const cardLost =
+    checkout.step === 'summary' && !hasCardToken && !paymentInFlight
   useEffect(() => {
     if (cardLost) dispatch(detailsEditRequested())
   }, [cardLost, dispatch])
+
+  // A payment sent before a refresh is followed until it is final.
+  useEffect(() => {
+    if (paymentInFlight) void dispatch(resumePayment())
+  }, [paymentInFlight, dispatch])
 
   const pay = (product: Product) =>
     dispatch(checkoutStarted({ productId: product.id, quantity: 1 }))
@@ -119,7 +132,11 @@ export function ProductsScreen() {
         <CheckoutDetailsModal product={selected} />
       )}
       {checkout.step === 'summary' && selected && !cardLost && (
-        <CheckoutSummary product={selected} />
+        <CheckoutSummary
+          product={selected}
+          onPay={() => void dispatch(payPurchase())}
+          onCheckAgain={() => void dispatch(resumePayment())}
+        />
       )}
     </section>
   )

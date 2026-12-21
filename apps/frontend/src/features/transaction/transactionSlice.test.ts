@@ -2,9 +2,12 @@ import { aTransaction } from '../../../test/fixtures/state'
 import { makeStore } from '../../app/store'
 import { checkoutReset } from '../checkout/checkoutSlice'
 import {
+  paymentSent,
+  selectIsPaymentInFlight,
   selectIsTransactionPending,
   selectTransaction,
   transactionCreated,
+  transactionDiscarded,
   transactionStatusChanged,
 } from './transactionSlice'
 
@@ -30,7 +33,11 @@ describe('transactionSlice', () => {
     store.dispatch(transactionCreated(aTransaction()))
 
     store.dispatch(
-      transactionStatusChanged({ id: 'txn-1', status: 'APPROVED' }),
+      transactionStatusChanged({
+        id: 'txn-1',
+        status: 'APPROVED',
+        statusMessage: null,
+      }),
     )
 
     expect(selectTransaction(store.getState())?.status).toBe('APPROVED')
@@ -42,7 +49,11 @@ describe('transactionSlice', () => {
     store.dispatch(transactionCreated(aTransaction()))
 
     store.dispatch(
-      transactionStatusChanged({ id: 'other', status: 'APPROVED' }),
+      transactionStatusChanged({
+        id: 'other',
+        status: 'APPROVED',
+        statusMessage: null,
+      }),
     )
 
     expect(selectTransaction(store.getState())?.status).toBe('PENDING')
@@ -52,7 +63,11 @@ describe('transactionSlice', () => {
     const store = makeStore()
 
     store.dispatch(
-      transactionStatusChanged({ id: 'txn-1', status: 'APPROVED' }),
+      transactionStatusChanged({
+        id: 'txn-1',
+        status: 'APPROVED',
+        statusMessage: null,
+      }),
     )
 
     expect(selectTransaction(store.getState())).toBeNull()
@@ -63,6 +78,39 @@ describe('transactionSlice', () => {
     store.dispatch(transactionCreated(aTransaction()))
 
     store.dispatch(checkoutReset())
+
+    expect(selectTransaction(store.getState())).toBeNull()
+  })
+
+  it('marks the payment as sent, which makes it in flight while PENDING', () => {
+    const store = makeStore()
+    store.dispatch(transactionCreated(aTransaction()))
+    expect(selectIsPaymentInFlight(store.getState())).toBe(false)
+
+    store.dispatch(paymentSent({ id: 'other' }))
+    expect(selectIsPaymentInFlight(store.getState())).toBe(false)
+
+    store.dispatch(paymentSent({ id: 'txn-1' }))
+    expect(selectIsPaymentInFlight(store.getState())).toBe(true)
+
+    store.dispatch(
+      transactionStatusChanged({
+        id: 'txn-1',
+        status: 'DECLINED',
+        statusMessage: 'Fondos insuficientes',
+      }),
+    )
+    expect(selectTransaction(store.getState())?.statusMessage).toBe(
+      'Fondos insuficientes',
+    )
+    expect(selectIsPaymentInFlight(store.getState())).toBe(false)
+  })
+
+  it('discards the transaction', () => {
+    const store = makeStore()
+    store.dispatch(transactionCreated(aTransaction()))
+
+    store.dispatch(transactionDiscarded())
 
     expect(selectTransaction(store.getState())).toBeNull()
   })

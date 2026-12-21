@@ -264,4 +264,19 @@ describe('CheckoutDetailsModal', () => {
       customer: aCustomer(),
     })
   })
+
+  it('explains why the last payment sent the customer back here', async () => {
+    renderWithStore(<CheckoutDetailsModal product={aProduct()} />, {
+      checkout: {
+        ...initialCheckoutState,
+        step: 'details',
+        productId: 'prod-1',
+      },
+      payment: { status: 'failed', error: 'La pasarela rechazó el pago.' },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'La pasarela rechazó el pago.',
+    )
+  })
 })

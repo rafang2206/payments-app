@@ -182,6 +182,30 @@ describe('persistence', () => {
         },
       ],
       [
+        'a transaction without paymentSent (version 1)',
+        {
+          version: STORAGE_VERSION,
+          state: {
+            ...savedState,
+            transaction: {
+              current: { ...aTransaction(), paymentSent: undefined },
+            },
+          },
+        },
+      ],
+      [
+        'a status message that is not text',
+        {
+          version: STORAGE_VERSION,
+          state: {
+            ...savedState,
+            transaction: {
+              current: { ...aTransaction(), statusMessage: 42 },
+            },
+          },
+        },
+      ],
+      [
         'an unknown transaction status',
         {
           version: STORAGE_VERSION,

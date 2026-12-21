@@ -2,6 +2,7 @@ import { makeStore } from '../../app/store'
 import { checkoutReset } from '../checkout/checkoutSlice'
 import {
   cardCleared,
+  cardTokenSpent,
   cardTokenized,
   initialCardState,
   selectCard,
@@ -50,5 +51,20 @@ describe('cardSlice', () => {
     store.dispatch(checkoutReset())
 
     expect(selectCard(store.getState())).toEqual(initialCardState)
+  })
+
+  it('drops the token and contracts once spent, keeping what the summary shows', () => {
+    const store = makeStore()
+    store.dispatch(cardTokenized(tokenized))
+
+    store.dispatch(cardTokenSpent())
+
+    expect(selectCard(store.getState())).toEqual({
+      ...tokenized,
+      token: null,
+      acceptanceToken: null,
+      personalDataAuthToken: null,
+    })
+    expect(selectHasCardToken(store.getState())).toBe(false)
   })
 })
