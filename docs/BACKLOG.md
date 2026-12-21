@@ -45,8 +45,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | ✅ Hecho |
 | B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ✅ Hecho |
 | B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ✅ Hecho |
-| B6 | Endpoints de productos y stock | B5 | 🟦 En progreso |
-| B7 | Endpoints de clientes y entregas | B5 | ⬜ Pendiente |
+| B6 | Endpoints de productos y stock | B5 | ✅ Hecho |
+| B7 | Endpoints de clientes y entregas | B5 | 🟦 En progreso |
 | B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ⬜ Pendiente |
 
 ### Fase 2 — Flujo de pago en el backend
@@ -219,6 +219,13 @@ Implementación:
 - `GET /deliveries/:id` y `PATCH /deliveries/:id` para corregir la dirección mientras la transacción siga en `PENDING` (409 si no).
 - Validaciones de email, teléfono y campos obligatorios.
 
+Implementación:
+- Validación con Zod (`StandardSchemaValidationPipe` de Nest 12 como `APP_PIPE`), en lugar de class-validator: no añade dependencias, Zod ya validaba el entorno y Swagger lo documenta sin configuración extra. Los campos desconocidos se rechazan y los errores responden 400 `INVALID_REQUEST` con la lista de campos.
+- `POST /customers` hace el alta o la actualización en un único `INSERT … ON CONFLICT (email)`: dos peticiones simultáneas con el mismo email nunca crean dos clientes. 201 si es nuevo, 200 si ya existía.
+- `PATCH /deliveries/:id` guarda con un `UPDATE` condicionado a que la entrega y su transacción sigan `PENDING`, así que una finalización concurrente del pago gana y la edición responde 409.
+- Puertos compartidos `Clock` e `IdGenerator` (`RuntimeModule`) y helper `provideUseCase` para registrar casos de uso sin Nest.
+- Tests unitarios de dominio, casos de uso, repositorios y controllers, y e2e de los cuatro endpoints, incluida la concurrencia del alta.
+
 **B8 — Adaptador de la pasarela**
 - Puerto `PaymentGatewayPort` y su adaptador HTTP contra la URL de sandbox.
 - Funciones: obtener los tokens de aceptación del comercio, crear la transacción con la firma de integridad (SHA256 de referencia, monto en centavos, moneda y secreto) y consultar una transacción por id.
@@ -264,7 +271,7 @@ Implementación:
 
 **B14 — API robusta y segura (OWASP)**
 - Swagger en `/docs`, también disponible en el despliegue.
-- `ValidationPipe` global con `whitelist` y `forbidNonWhitelisted`, y DTOs con `class-validator`.
+- Validación de todas las peticiones con esquemas de Zod y el `StandardSchemaValidationPipe` global de Nest (montado en B7), rechazando campos desconocidos. Swagger documenta los esquemas de Zod sin configuración extra.
 - Filtro de excepciones que traduce los errores de dominio a códigos HTTP (400, 404, 409, 422, 502) sin exponer trazas.
 - Helmet, CORS restringido al dominio del front, rate limiting, límite de tamaño del body y logs sin datos sensibles.
 - `GET /health` para el balanceador o el servicio de despliegue.
