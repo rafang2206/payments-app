@@ -60,6 +60,27 @@ describe('Modal', () => {
     expect(document.body.style.overflow).toBe('hidden')
   })
 
+  it('makes the page behind inert while open, and restores it on close', async () => {
+    const outside = document.createElement('div')
+    outside.inert = true
+    document.body.append(outside)
+    const { container } = render(<Harness />)
+
+    const dialog = await openModal()
+
+    expect(container.inert).toBe(true)
+    expect(dialog.closest('body > *')).not.toBe(container)
+    expect((dialog.closest('body > *') as HTMLElement).inert).toBeFalsy()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(container.inert).toBe(false)
+    // What was already inert before opening is left as it was.
+    expect(outside.inert).toBe(true)
+    expect(screen.getByRole('button', { name: 'Abrir' })).toHaveFocus()
+    outside.remove()
+  })
+
   it('focuses the given element on open', async () => {
     render(<Harness withInitialFocus />)
 

@@ -83,12 +83,24 @@ export function Modal({
       }
     }
 
+    // The page behind is inert: screen readers (VoiceOver on Safari among
+    // them) and clicks cannot reach it while the dialog is open. The dialog
+    // lives in a portal, a sibling of the app root.
+    const background = Array.from(document.body.children).filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        !element.contains(panel) &&
+        !element.inert,
+    )
+    for (const element of background) element.inert = true
+
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
       document.body.style.overflow = overflow
+      for (const element of background) element.inert = false
       previous?.focus()
     }
     // Runs on open and close only; initialFocus is read once, on open.

@@ -71,8 +71,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F7 | Pantalla 3: resumen en backdrop | F5 | ✅ Hecho |
 | F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ✅ Hecho |
 | F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ✅ Hecho |
-| F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | 🟦 En progreso |
-| F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ⬜ Pendiente |
+| F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ✅ Hecho |
+| F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | 🟦 En progreso |
 
 ### Fase 4 — Calidad
 
@@ -442,6 +442,18 @@ Implementación:
 - Probado en Chrome, Safari y Firefox, en móvil y en escritorio.
 - Imágenes en WebP o AVIF con `loading="lazy"`, dimensiones fijas y sin desbordes en ninguna pantalla.
 - Accesibilidad: etiquetas, foco gestionado dentro del modal y contraste suficiente.
+
+Implementación:
+- **Revisión en Chromium** a 320, 375, 768 y 1280 px de ancho, en las cuatro pantallas (catálogo, formulario, resumen y resultado), con datos largos (nombre de 50 caracteres, email de 47, dirección de 55). Un script en la página buscó elementos fuera de la pantalla, campos sin etiqueta, botones y enlaces sin nombre, imágenes sin `alt`, objetivos táctiles de menos de 24 px y el orden de los títulos. Además se comprobaron la trampa de foco (Tab y Shift+Tab), `aria-modal`, el título enlazado, el bloqueo del scroll y la vuelta del foco al cerrar.
+- **Contraste:** todos los pares de texto y fondo de los tokens cumplen AA (4.5:1). El más justo es `warning` sobre `warning-soft` (4.51). El único por debajo, `subtle` sobre `line` (3.86), solo se usa en estados deshabilitados, que la norma exime.
+- **Corregido:**
+  - El modal se monta en un portal, hermano de `#app`, pero la página de fondo seguía accesible. Ahora `Modal` marca `inert` a los demás hijos de `body` mientras está abierto y lo quita al cerrar; lo que ya era `inert` se queda así. `aria-modal` no basta en todos los lectores (VoiceOver en Safari puede leer el fondo).
+  - Un email largo quedaba cortado en el resumen a 320 px. La entrega del resumen y los valores del resultado usan `wrap-anywhere`: el texto se parte solo cuando no cabe. Antes el resultado usaba `break-all`, que partía cualquier palabra.
+  - El nombre del producto en el formulario y en el resumen ocupa hasta dos líneas (`line-clamp-2`) en vez de cortarse con «…».
+  - Las miniaturas del formulario y del resumen llevan `loading="lazy"` y `decoding="async"`, como las del catálogo.
+  - La imagen de la primera tarjeta es la más grande de la pantalla al cargar (LCP): usa `loading="eager"` y `fetchpriority="high"`, y el resto sigue en `lazy`. Pedirla en diferido retrasaba el primer pintado.
+  - Se añadió el favicon (`public/favicon.svg`); antes `/favicon.ico` devolvía la página.
+- **Ya cumplía:** imágenes WebP de 800 × 800 (de 7 a 12 KB) con `width` y `height`; campos con etiqueta y texto de 16 px; casillas con un área táctil de 280 × 52 px; botones de 44 y 48 px; `lang="es"`; y hojas inferiores con `max-h-[92dvh]` y el margen inferior seguro de iOS.
 
 ### Fase 4
 
