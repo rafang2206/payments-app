@@ -69,10 +69,12 @@ describe('HTTP hardening (e2e)', () => {
     };
 
     expect(Object.keys(document.paths).sort()).toEqual([
+      '/card-encryption-key',
       '/customers',
       '/customers/{id}',
       '/deliveries/{id}',
       '/health',
+      '/payment-terms',
       '/products',
       '/products/{id}',
       '/products/{id}/stock',

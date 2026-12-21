@@ -14,6 +14,18 @@ export const merchantResponseSchema = z.object({
   }),
 });
 
+/** `GET /tokens/keys/tokenization`: the key that encrypts the card. */
+export const tokenizationKeyResponseSchema = z.object({
+  data: z.object({
+    publicKey: z
+      .string()
+      .trim()
+      .regex(
+        /^-----BEGIN (RSA )?PUBLIC KEY-----[\s\S]+-----END (RSA )?PUBLIC KEY-----$/,
+      ),
+  }),
+});
+
 /** The part of a transaction that the checkout needs. */
 export const transactionResponseSchema = z.object({
   data: z.object({

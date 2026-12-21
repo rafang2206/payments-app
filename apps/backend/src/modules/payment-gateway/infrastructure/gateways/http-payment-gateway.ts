@@ -13,6 +13,7 @@ import {
 import { GatewayHttpClient } from './gateway-http.client';
 import {
   merchantResponseSchema,
+  tokenizationKeyResponseSchema,
   transactionResponseSchema,
 } from './gateway.schemas';
 import { integritySignature } from './integrity-signature';
@@ -76,6 +77,18 @@ export class HttpPaymentGateway implements PaymentGatewayPort {
         permalink: data.presigned_personal_data_auth.permalink,
       },
     }));
+  }
+
+  async getCardEncryptionKey(): Promise<Result<string, ExternalServiceError>> {
+    const sent = await this.http.send({
+      operation: 'getCardEncryptionKey',
+      method: 'GET',
+      path: '/tokens/keys/tokenization',
+      headers: { authorization: `Bearer ${this.publicKey}` },
+    });
+    return sent
+      .flatMap(parse(tokenizationKeyResponseSchema))
+      .map(({ data }) => data.publicKey);
   }
 
   async createCardPayment(

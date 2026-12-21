@@ -26,7 +26,12 @@ const isErrorBody = (
  * (`new URL('/products', base)` would drop the `/api`).
  */
 export function apiUrl(path: string): string {
-  return `${env.apiUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
+  return joinUrl(env.apiUrl, path)
+}
+
+/** `base` + `path`, with exactly one slash between them. */
+export function joinUrl(base: string, path: string): string {
+  return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
 }
 
 /**

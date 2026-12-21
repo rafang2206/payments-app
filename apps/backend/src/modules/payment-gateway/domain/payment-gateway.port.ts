@@ -68,6 +68,11 @@ export interface PaymentGatewayPort {
     Result<AcceptanceTokens, ExternalServiceError>
   >;
   /**
+   * The gateway's RSA public key (PEM) that the browser encrypts the card
+   * with before tokenizing it. Public by design.
+   */
+  getCardEncryptionKey(): Promise<Result<string, ExternalServiceError>>;
+  /**
    * Sends a card payment. The gateway answers `PENDING` and settles it
    * asynchronously: follow it with `findTransaction`.
    */

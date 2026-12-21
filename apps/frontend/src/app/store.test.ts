@@ -15,10 +15,11 @@ const savedRaw = (storage: Storage) =>
 describe('store', () => {
   beforeEach(() => window.localStorage.clear())
 
-  it('combines the four slices', () => {
+  it('combines the five slices', () => {
     expect(Object.keys(makeStore().getState()).sort()).toEqual([
       'card',
       'checkout',
+      'paymentTerms',
       'products',
       'transaction',
     ])
@@ -50,6 +51,8 @@ describe('store', () => {
         brand: 'VISA',
         lastFour: '4242',
         installments: 1,
+        acceptanceToken: 'acceptance-fake',
+        personalDataAuthToken: 'personal-data-fake',
       }),
     )
 
@@ -67,6 +70,8 @@ describe('store', () => {
         brand: 'VISA',
         lastFour: '4242',
         installments: 1,
+        acceptanceToken: 'acceptance-fake',
+        personalDataAuthToken: 'personal-data-fake',
       }),
     )
     store.dispatch(checkoutStarted({ productId: 'prod-1', quantity: 1 }))
@@ -98,6 +103,8 @@ describe('store', () => {
         brand: 'MASTERCARD',
         lastFour: '5555',
         installments: 1,
+        acceptanceToken: 'acceptance-fake',
+        personalDataAuthToken: 'personal-data-fake',
       }),
     )
     before.dispatch(transactionCreated(aTransaction()))

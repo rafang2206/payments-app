@@ -17,6 +17,9 @@ export interface CardState {
   /** Shown in the summary as "•••• 4242". */
   lastFour: string | null
   installments: number
+  /** The merchant contracts the customer accepted, sent with the payment. */
+  acceptanceToken: string | null
+  personalDataAuthToken: string | null
 }
 
 export const initialCardState: CardState = {
@@ -24,6 +27,8 @@ export const initialCardState: CardState = {
   brand: null,
   lastFour: null,
   installments: 1,
+  acceptanceToken: null,
+  personalDataAuthToken: null,
 }
 
 const cardSlice = createSlice({
@@ -37,6 +42,8 @@ const cardSlice = createSlice({
         brand: CardBrand
         lastFour: string
         installments: number
+        acceptanceToken: string
+        personalDataAuthToken: string
       }>,
     ) {
       return action.payload

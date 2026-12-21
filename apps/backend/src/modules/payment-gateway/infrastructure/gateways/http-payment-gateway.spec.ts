@@ -94,6 +94,41 @@ describe('HttpPaymentGateway', () => {
     });
   });
 
+  describe('getCardEncryptionKey', () => {
+    const pem =
+      '-----BEGIN PUBLIC KEY----- MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A -----END PUBLIC KEY-----';
+
+    it('reads the key with the public key', async () => {
+      const { http, gateway } = setup();
+      http.send.mockResolvedValue(
+        ok({ data: { publicKey: pem }, status: 'OK' }),
+      );
+
+      await expect(gateway.getCardEncryptionKey()).resolves.toEqual(ok(pem));
+      expect(http.send).toHaveBeenCalledWith({
+        operation: 'getCardEncryptionKey',
+        method: 'GET',
+        path: '/tokens/keys/tokenization',
+        headers: { authorization: `Bearer ${validEnv.PAYMENT_PUBLIC_KEY}` },
+      });
+    });
+
+    it.each([
+      ['a missing key', { data: {} }],
+      ['something that is not a PEM key', { data: { publicKey: 'nope' } }],
+    ])(
+      'fails with PAYMENT_GATEWAY_INVALID_RESPONSE for %s',
+      async (_, body) => {
+        const { http, gateway } = setup();
+        http.send.mockResolvedValue(ok(body));
+
+        expect(code(await gateway.getCardEncryptionKey())).toBe(
+          'PAYMENT_GATEWAY_INVALID_RESPONSE',
+        );
+      },
+    );
+  });
+
   describe('createCardPayment', () => {
     it('sends a signed card transaction with the private key', async () => {
       const { http, gateway } = setup();

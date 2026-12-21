@@ -66,8 +66,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 |---|---|---|---|
 | F3 | Layout mobile-first, design tokens y componentes base | F1 | ✅ Hecho |
 | F4 | Pantalla 1: producto con stock, precio y descripción | F2, F3, B6 | ✅ Hecho |
-| F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | 🟦 En progreso |
-| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ⬜ Pendiente |
+| F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ✅ Hecho |
+| F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | 🟦 En progreso |
 | F7 | Pantalla 3: resumen en backdrop | F5 | ⬜ Pendiente |
 | F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ⬜ Pendiente |
 | F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ⬜ Pendiente |
@@ -364,13 +364,23 @@ Implementación:
 - Cliente y entrega (`detailsForm.ts`) con los mismos límites que el backend; el código postal es opcional.
 - Los errores aparecen al salir de cada campo, y «Continuar» está deshabilitado hasta que todo es válido. Los campos tienen `autocomplete` e `inputMode` para el autocompletado y el teclado del teléfono.
 - Al continuar, el cliente y la entrega pasan al store (y a `localStorage`) y el flujo va a `summary`; los datos de la tarjeta nunca salen del estado local del formulario. Al recargar, el modal se reabre con el cliente y la entrega, pero la tarjeta vacía. Un checkout restaurado cuyo producto ya no existe se cierra.
-- La tokenización (F6) se intercalará al continuar.
+- La tokenización (F6) se hace al continuar.
 - Verificado en el navegador a 375 × 667 y 1280 × 800 con la tarjeta pública de prueba de VISA.
 
 **F6 — Tokenización**
 - Se obtienen los tokens de aceptación del comercio y se muestran los enlaces a sus términos para que el usuario los acepte.
 - La tarjeta se tokeniza directamente contra la pasarela con la llave pública.
 - El token, la marca y los últimos 4 dígitos (para mostrarlos en el resumen) solo existen en memoria; el formulario se limpia al tokenizar.
+
+Implementación:
+- Los contratos se piden al backend con `GET /payment-terms`. El backend los obtiene de la pasarela (`GET /merchants/info`, con el puerto `PaymentGatewayPort` de B8), porque la pasarela no permite esa llamada desde el navegador: su respuesta a la consulta previa de CORS no trae cabeceras. El backend devuelve solo el token y el enlace de cada contrato; si la pasarela falla, responde 502.
+- La llave RSA con la que se cifra la tarjeta también viene del backend (`GET /card-encryption-key`, que la pide a `GET /tokens/keys/tokenization`): la respuesta de la pasarela no trae cabeceras CORS. Es una llave pública, así que exponerla no tiene riesgo.
+- La tarjeta se cifra en el navegador como JWE (`RSA-OAEP-256` + `A256GCM`, con WebCrypto y sin librerías, en `#/shared/lib/jwe`) y se envía directa a la pasarela, a `POST /tokens/cards`, que sí permite CORS (`features/card/paymentGatewayApi.ts`, solo con la llave pública). Es lo que recomienda la documentación de la pasarela. La tarjeta nunca pasa por el backend. El número nunca viaja en claro, ni siquiera dentro de HTTPS.
+- Los contratos (política de uso y tratamiento de datos personales) se cargan al abrir el modal (`paymentTermsApi.ts`), en un slice en memoria (`paymentTerms`), con estado de carga y error con «Reintentar». Cada uno tiene su casilla con el enlace a su documento, que abre en otra pestaña. «Continuar» exige aceptar los dos.
+- Al continuar, `submitDetails` tokeniza la tarjeta y guarda en `card` el token, la marca, los últimos 4 dígitos, las cuotas y los dos tokens de aceptación. Solo entonces pasa el cliente y la entrega al store y va a `summary`. Los datos de la tarjeta son un argumento del thunk y no entran al store. Al cerrarse el modal, el formulario desaparece con ellos.
+- Mientras se verifica, el botón muestra «Verificando tarjeta…» y el modal no se puede cerrar. Si la pasarela rechaza la tarjeta, no responde o no hay red, aparece el mensaje y el formulario conserva lo escrito.
+- Las respuestas de la pasarela se validan (tokens no vacíos, enlaces `https://`, últimos 4 dígitos). Nada de esto se registra en logs.
+- Verificado en el navegador a 375 × 667 contra una pasarela simulada en la página, que descifró el JWE con su llave privada. `localStorage` solo guarda el cliente y la entrega. Falta probarlo contra el sandbox real, que necesita la llave pública en `apps/frontend/.env`.
 
 **F7 — Resumen en backdrop**
 - Muestra el monto del producto, la tarifa base, la tarifa de envío y el total, siguiendo el patrón backdrop de Material.
