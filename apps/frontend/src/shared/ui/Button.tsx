@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { cn } from '#/shared/lib/cn'
 import { Spinner } from './Spinner'
 
@@ -24,6 +24,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean
   /** Text shown while loading, such as "Procesando pago…". */
   loadingText?: string
+  /** To focus the button, e.g. as a modal's `initialFocus`. */
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({

@@ -1,6 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import type { RequestStatus } from '#/features/products/productsSlice'
+import { checkoutReset } from './checkoutSlice'
 import type { PurchaseQuote } from './quoteApi'
 
 /**
@@ -36,6 +37,10 @@ const quoteSlice = createSlice({
       state.quote = null
       state.error = action.payload
     },
+  },
+  extraReducers: (builder) => {
+    // After a purchase the stock changed: the next summary asks again.
+    builder.addCase(checkoutReset, () => initialQuoteState)
   },
   selectors: {
     selectQuote: (state) => state,

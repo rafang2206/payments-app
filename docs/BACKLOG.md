@@ -69,8 +69,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F5 | Pantalla 2: modal de tarjeta y entrega con validaciones | F3 | ✅ Hecho |
 | F6 | Tokenización de la tarjeta en el cliente y tokens de aceptación | F5 | ✅ Hecho |
 | F7 | Pantalla 3: resumen en backdrop | F5 | ✅ Hecho |
-| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | 🟦 En progreso |
-| F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ⬜ Pendiente |
+| F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ✅ Hecho |
+| F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | 🟦 En progreso |
 | F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ⬜ Pendiente |
 | F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ⬜ Pendiente |
 
@@ -411,6 +411,14 @@ Implementación:
 **F9 — Resultado**
 - Pantalla de aprobado o rechazado con el número de transacción, la referencia y el monto.
 - Botón para volver al producto, que recarga el stock actualizado y limpia el estado del checkout.
+
+Implementación:
+- `PaymentResult` (`features/transaction/PaymentResult.tsx`) se abre sobre la página de productos con el paso `result`, como capa frontal del mismo backdrop. Muestra un icono, la etiqueta del estado (aprobado, rechazado, error, anulado o en proceso), un mensaje para el cliente y, si no fue aprobado, el motivo que dio la pasarela (`statusMessage`).
+- Muestra el total, la referencia y el número de transacción, todos del backend. Además muestra el producto y la cantidad si el producto sigue en el catálogo, la tarjeta (marca y últimos 4 dígitos) mientras siga en memoria, y la dirección de entrega si el pago fue aprobado. Tras recargar, la tarjeta ya no aparece.
+- «Volver a los productos», la X y Escape lanzan `finishPurchase`, que hace `checkoutReset` (limpia el checkout, la tarjeta, la transacción, el progreso del pago y la cotización) y vuelve a pedir el catálogo, así que la pantalla 5 muestra el stock tras la compra.
+- El resultado está persistido: sobrevive a una recarga. Si se restaura el paso `result` sin su transacción, se vuelve al catálogo.
+- `Button` acepta `ref`, para enfocar «Volver a los productos» al abrir.
+- Verificado en el navegador a 375 × 667 contra el backend local y el sandbox real con la tarjeta de prueba: pago `APPROVED`, el resultado se mantuvo tras recargar, y al volver el catálogo mostró el stock reducido en una unidad, igual que `stock - reservedStock` en la base de datos.
 
 **F10 — Resiliencia**
 - Al recargar se restaura el paso actual.
