@@ -79,13 +79,13 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
 | B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | ✅ Hecho |
-| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | 🟦 En progreso |
+| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ✅ Hecho |
 
 ### Fase 5 — Despliegue y entrega
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I3 | Dockerfile del backend | B14 | ⬜ Pendiente |
+| I3 | Dockerfile del backend | B14 | 🟦 En progreso |
 | I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ⬜ Pendiente |
 | I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ⬜ Pendiente |
 | I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ⬜ Pendiente |
@@ -477,6 +477,16 @@ Implementación F12:
 ### Fase 5
 
 **I3 — Docker:** Dockerfile multi-stage del backend, con usuario no root y una imagen final pequeña.
+
+Implementación:
+- `apps/backend/Dockerfile`, construido desde la raíz por el workspace de pnpm. La etapa `build` instala con el lockfile congelado y una caché de BuildKit para el store de pnpm, compila y saca las dependencias de producción con `pnpm deploy --prod --legacy`. La etapa final, sobre `node:24-alpine`, copia solo `dist/`, `node_modules` y `package.json`, y quita npm, npx y corepack.
+- La imagen pesa unos 82 MB comprimida y corre como `node` (uid 1000).
+- `.dockerignore` en la raíz como lista blanca: solo entran los manifiestos del workspace y el código del backend, sin tests ni `.env`.
+- `NODE_ENV=production` y `PORT=3000` por defecto; lo demás llega por el entorno. `HEALTHCHECK` contra `/health` con el `wget` de Alpine.
+- Las migraciones y el seed corren con la misma imagen como comandos aparte (`typeorm` y `run-seeds.js` desde `dist/`); la app nunca migra al arrancar.
+- Verificado en local contra PostgreSQL: migraciones, seed, `/health`, `/ready`, `/products`, `/docs`, healthcheck `healthy`, logs JSON sin secretos y `SIGTERM` con salida 0 en unos 2 s.
+- El workflow del backend tiene un job `image` que construye la imagen en cada PR y comprueba que no corre como root.
+- Para I4: RDS exige TLS por defecto, así que la conexión necesitará SSL. Se resolverá al configurar la base de datos en AWS.
 
 **I4 — Base de datos en AWS:** RDS PostgreSQL (free tier), con las migraciones y el seed ejecutados.
 

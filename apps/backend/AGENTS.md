@@ -124,6 +124,12 @@ src/
 - Los montos de una compra solo se calculan con `purchaseAmounts` (`modules/transactions/domain/transaction.ts`): la usan `Transaction.open` y la cotización (`QuotePurchaseUseCase`, `POST /transactions/quote`), que no crea ni reserva nada.
 - Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
+## Docker
+
+- `Dockerfile` (multi-stage) se construye desde la raíz: `docker build -f apps/backend/Dockerfile .`. La imagen final solo lleva `dist/` y las dependencias de producción, así que todo lo que la app use al ejecutarse va en `dependencies`, no en `devDependencies`.
+- `.dockerignore` de la raíz es una lista blanca. Si el build necesita un archivo nuevo fuera de `src/` (otro `tsconfig`, un asset), añádelo ahí.
+- La imagen no lleva secretos ni `.env`: la configuración entra por el entorno del contenedor. Las migraciones y el seed se ejecutan con la misma imagen como pasos aparte (ver `README.md`).
+
 ## Tests
 
 - **Jest** es el framework obligatorio: los mocks son `jest.fn()` y `jest.spyOn()`, no `vi.fn()`. La configuración está en `jest.config.ts` (unitarios) y `test/jest-e2e.json` (e2e).
