@@ -44,8 +44,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 |---|---|---|---|
 | B3 | Estructura hexagonal (dominio, aplicación, infraestructura) y tipo `Result` para ROP | B1 | ✅ Hecho |
 | B4 | PostgreSQL, ORM, migraciones y `docker-compose` local | B2 | ✅ Hecho |
-| B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | 🟦 En progreso |
-| B6 | Endpoints de productos y stock | B5 | ⬜ Pendiente |
+| B5 | Entidades Product, Customer, Transaction y Delivery, y seed de productos | B3, B4 | ✅ Hecho |
+| B6 | Endpoints de productos y stock | B5 | 🟦 En progreso |
 | B7 | Endpoints de clientes y entregas | B5 | ⬜ Pendiente |
 | B8 | Adaptador de la pasarela de pagos (sandbox) | B3 | ⬜ Pendiente |
 
@@ -205,6 +205,13 @@ Implementación:
 - Las respuestas incluyen `stock`, `reservedStock` y `availableStock` (`stock - reservedStock`).
 - Un id inexistente o mal formado devuelve 404 o 400.
 - No hay endpoint para crear productos.
+
+Implementación:
+- Puerto `ProductRepository` con su adaptador de TypeORM; `GET /products/:id/stock` lee solo las columnas de stock.
+- Casos de uso `ListProducts`, `GetProduct` y `GetProductStock`, sin dependencias de Nest, registrados con `useFactory`.
+- `uuidParam` valida el id antes de llegar al caso de uso: 400 `INVALID_PRODUCT_ID`; 404 `PRODUCT_NOT_FOUND` si no existe. Todos los errores usan el cuerpo `{ statusCode, code, message }`.
+- La moneda (`CURRENCY`) pasa a `src/shared/domain/currency.ts`, compartida por todos los contextos.
+- Tests unitarios de los casos de uso, el repositorio, el controller y el pipe, y e2e de los tres endpoints contra PostgreSQL.
 
 **B7 — Clientes y entregas**
 - `POST /customers`: crea o actualiza el cliente por email (201 o 200).

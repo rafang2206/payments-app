@@ -17,9 +17,6 @@ export const TransactionStatus = {
 export type TransactionStatus =
   (typeof TransactionStatus)[keyof typeof TransactionStatus];
 
-/** Every amount is charged in Colombian pesos. */
-export const CURRENCY = 'COP';
-
 export interface TransactionProps {
   id: string;
   /** Unique reference sent to the payment gateway. */
