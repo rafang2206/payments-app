@@ -1,0 +1,16 @@
+# Allowlist: the build context only gets what the images need. Anything else,
+# above all `.env` files with secrets, never reaches the Docker daemon.
+*
+
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+
+!apps/backend/package.json
+!apps/backend/nest-cli.json
+!apps/backend/tsconfig.json
+!apps/backend/tsconfig.build.json
+!apps/backend/src/
+
+# Tests are not part of the build.
+**/*.spec.ts

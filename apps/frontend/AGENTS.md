@@ -81,6 +81,7 @@ Variables en `.env` (con `.env.example` sin valores): `VITE_API_URL`, `VITE_PAYM
 ## Tests
 
 - **Jest** con `jsdom` y **React Testing Library**. Los mocks son `jest.fn()`.
+- El entorno es `test/jsdom-environment.cjs`: `@jest/environment-jsdom-abstract` con un `jsdom` actual, en lugar de `jest-environment-jsdom`, que fija jsdom 26 y arrastra un `parse5` vulnerable. Para actualizar jsdom basta con subir su versión en `devDependencies`.
 - Jest transforma el código con Babel 7, configurado dentro de `jest.config.js`; no añadas un `babel.config` al proyecto. Babel no comprueba tipos: ejecuta también `pnpm typecheck`.
 - En los tests, `import.meta.env` se reescribe a `process.env`, y `jest.setup.ts` carga los valores falsos de `test/fixtures/env.ts`.
 - Los paquetes solo ESM no se pueden importar en Jest: carga ese tipo de dependencias de forma diferida o simúlalas (por ejemplo, las devtools solo se cargan en desarrollo).

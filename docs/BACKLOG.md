@@ -78,18 +78,18 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | 🟦 En progreso |
-| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ⬜ Pendiente |
+| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | ✅ Hecho |
+| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ✅ Hecho |
 
 ### Fase 5 — Despliegue y entrega
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I3 | Dockerfile del backend | B14 | ⬜ Pendiente |
-| I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ⬜ Pendiente |
-| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ⬜ Pendiente |
-| I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ⬜ Pendiente |
-| I7 | README final y colección de Postman | I5, I6, B15, F12 | ⬜ Pendiente |
+| I3 | Dockerfile del backend | B14 | ✅ Hecho |
+| I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ✅ Hecho |
+| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ✅ Hecho |
+| I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ✅ Hecho |
+| I7 | README final y colección de Postman | I5, I6, B15, F12 | 🟦 En progreso |
 
 ---
 
@@ -468,17 +468,98 @@ Implementación B15:
 - El umbral del 80 % en las cuatro métricas ya estaba en `jest.config.ts` y en el CI (I2).
 - La tabla de resultados está en la sección «Tests y cobertura» de `apps/backend/README.md`.
 
+Implementación F12:
+- El frontend también estaba por encima del umbral: 99,51 % de sentencias, 97,9 % de ramas, 99,15 % de funciones y 99,73 % de líneas, con 336 tests en 42 archivos.
+- Lo que queda sin cubrir son ramas de entorno (devtools solo en desarrollo, navegadores sin almacenamiento) y el reintento manual de un pago estancado desde `ProductsScreen`. El botón ya está probado en `CheckoutSummary`; probarlo en la pantalla exigiría simular las 20 consultas de 3 s, y no aporta.
+- El umbral del 80 % ya estaba en `jest.config.js` y en el CI (I2).
+- La tabla de resultados está en la sección «Tests y cobertura» de `apps/frontend/README.md`.
+
 ### Fase 5
 
 **I3 — Docker:** Dockerfile multi-stage del backend, con usuario no root y una imagen final pequeña.
 
+Implementación:
+- `apps/backend/Dockerfile`, construido desde la raíz por el workspace de pnpm. La etapa `build` instala con el lockfile congelado y una caché de BuildKit para el store de pnpm, compila y saca las dependencias de producción con `pnpm deploy --prod --legacy`. La etapa final, sobre `node:24-alpine`, copia solo `dist/`, `node_modules` y `package.json`, y quita npm, npx y corepack.
+- La imagen pesa unos 82 MB comprimida y corre como `node` (uid 1000).
+- `.dockerignore` en la raíz como lista blanca: solo entran los manifiestos del workspace y el código del backend, sin tests ni `.env`.
+- `NODE_ENV=production` y `PORT=3000` por defecto; lo demás llega por el entorno. `HEALTHCHECK` contra `/health` con el `wget` de Alpine.
+- Las migraciones y el seed corren con la misma imagen como comandos aparte (`typeorm` y `run-seeds.js` desde `dist/`); la app nunca migra al arrancar.
+- Verificado en local contra PostgreSQL: migraciones, seed, `/health`, `/ready`, `/products`, `/docs`, healthcheck `healthy`, logs JSON sin secretos y `SIGTERM` con salida 0 en unos 2 s.
+- El workflow del backend tiene un job `image` que construye la imagen en cada PR y comprueba que no corre como root.
+- Para I4: RDS exige TLS por defecto, así que la conexión necesitará SSL. Se resolverá al configurar la base de datos en AWS.
+
 **I4 — Base de datos en AWS:** RDS PostgreSQL (free tier), con las migraciones y el seed ejecutados.
+
+Implementación:
+- Infraestructura como código con **Terraform** en `infra/`, con los proveedores fijados en `.terraform.lock.hcl` (macOS y Linux). El estado es local y está fuera del repo, porque contiene la contraseña de la base de datos.
+- **Red:** una VPC con dos subredes públicas y dos privadas en dos zonas. No hay NAT gateway: las tareas de la API (I5) irán en las subredes públicas con IP pública, y su grupo de seguridad solo aceptará tráfico del balanceador. El grupo de seguridad por defecto queda vacío.
+- **RDS:**
+  - PostgreSQL 17 en `db.t4g.micro`, con 20 GiB gp3 cifrados, en las subredes privadas y sin acceso público.
+  - Solo acepta conexiones del grupo de seguridad de la API.
+  - `rds.force_ssl=1` en su grupo de parámetros.
+  - Sin protección contra borrado ni snapshot final, porque es un despliegue de un día (configurable).
+- **TLS verificado:**
+  - La imagen del backend incluye las CA de Amazon RDS, y `DATABASE_URL` usa `sslmode=verify-full` con `sslrootcert`. `pg` lo aplica sin cambios de código.
+  - Se comprobó que con esa URL `pg` carga la CA y rechaza un servidor sin TLS.
+- **Secretos:**
+  - Van como `SecureString` en SSM bajo `/payments-app/demo/`. Terraform genera la contraseña y construye `DATABASE_URL`.
+  - Los cinco parámetros de la pasarela se crean con un valor vacío e `ignore_changes`. Sus valores se cargan con `infra/scripts/set-gateway-parameters.sh`, que los pide sin mostrarlos, así que nunca pasan por Terraform ni por su estado.
+- **Migraciones y seed:** se ejecutan en I5 como tarea única de ECS dentro de la VPC, con la misma imagen, porque RDS no es accesible desde internet.
+- **CI:** el workflow `infra.yml` comprueba `terraform fmt` y `validate` en cada PR que toque `infra/`, sin credenciales de AWS.
 
 **I5 — API en AWS:** ECS Fargate, App Runner o Lambda, con HTTPS, secretos en SSM Parameter Store o Secrets Manager y la URL pública de Swagger.
 
+Implementación:
+- **ECR:** repositorio `payments-app/backend` con etiquetas inmutables, análisis al subir y una política que guarda las últimas 10 imágenes. El script construye con `--provenance=false --sbom=false`: con el almacén de containerd de Docker Desktop, la atestación se subía como parte de un índice, tomaba la etiqueta primero y ECR rechazaba la imagen real (400, porque la etiqueta ya existía). Si una etiqueta no apunta a una imagen ejecutable, el script se detiene e indica cómo borrarla. `infra/scripts/push-api-image.sh` construye la imagen para ARM64, la etiqueta con el commit y escribe la etiqueta en `api-image.auto.tfvars`. Sin imagen publicada, Terraform se detiene con un mensaje que lo explica.
+- **ECS Fargate:**
+  - Una tarea ARM64 de 0,25 vCPU y 512 MiB en las subredes públicas, con IP pública y sin NAT. Su grupo de seguridad solo admite al balanceador.
+  - Sistema de archivos de solo lectura, usuario `node`, sin rol de tarea, y `circuit breaker` con rollback.
+  - Logs en CloudWatch durante 7 días.
+- **Secretos:** `DATABASE_URL` y las cinco variables de la pasarela llegan desde SSM como `secrets` de la definición de tarea. El rol de ejecución solo puede leer esos seis parámetros. El resto de la configuración va como variables de entorno.
+- **ALB:** solo es alcanzable desde CloudFront. Su grupo de seguridad usa la lista `origin-facing` de CloudFront, y el listener responde 403 salvo que la petición traiga la cabecera secreta `X-Origin-Verify` que añade la distribución. Enruta según `/ready`, y su `idle_timeout` (60 s) queda por debajo del keep-alive de la API (65 s).
+- **CloudFront:** da HTTPS con el certificado de `*.cloudfront.net`, sin caché. Es `https-only`, para que un `POST` nunca se redirija, y reenvía cabeceras, query y cookies salvo `Host`. `TRUST_PROXY_HOPS=2` deja que el rate limit cuente la IP real del cliente. De CloudFront al ALB el tráfico va por HTTP, porque no hay dominio propio para emitir un certificado.
+- **Migraciones y seed:** `infra/scripts/run-api-task.sh migrate|seed` ejecuta una tarea única con la misma imagen, configuración y red que la API, espera a que termine y muestra sus logs. Esto cierra lo que quedó pendiente de I4.
+- **Salidas:** `api_url`, `api_docs_url` (Swagger) y `api_webhook_url`, que se configura en el panel de sandbox de la pasarela.
+- **Verificado:**
+  - `terraform validate` y un `plan` de solo lectura contra la cuenta: 19 recursos nuevos, ninguno cambiado ni destruido. Se corrigió una diferencia perpetua de `rds.force_ssl`, un parámetro estático que AWS guarda como `pending-reboot`.
+  - En local, con `--read-only`: la API responde `/ready` y `/products`, y el CLI de migraciones funciona.
+
 **I6 — Frontend en AWS:** S3 y CloudFront con HTTPS y cabeceras de seguridad (CSP, HSTS, X-Content-Type-Options, Referrer-Policy), comprobadas con Mozilla Observatory.
 
+Implementación:
+- **S3:** bucket privado `payments-app-frontend-<cuenta>`, con `BucketOwnerEnforced`, Block Public Access y cifrado AES256. Su política solo deja leer a la distribución del frontend (Origin Access Control con SigV4) y rechaza las peticiones sin TLS.
+- **CloudFront:**
+  - `redirect-to-https`, HTTP/2 y HTTP/3, compresión y la política gestionada `CachingOptimized`.
+  - Las respuestas 403 y 404 de S3 sirven `index.html` con 200, para las rutas del cliente.
+- **Cabeceras** (`response headers policy`):
+  - CSP: `default-src 'self'`, sin `unsafe-inline`; `connect-src` solo a la propia app, la API y el origen de la pasarela para la tokenización; `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` y `form-action` en `'self'`, y `upgrade-insecure-requests`.
+  - HSTS de 2 años con subdominios, `nosniff`, `X-Frame-Options: DENY` y `Referrer-Policy: strict-origin-when-cross-origin`.
+  - `Permissions-Policy` sin cámara, micrófono, ubicación, pagos ni USB, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` en `same-origin`.
+- El origen de la pasarela para la CSP se lee del parámetro `PAYMENT_API_URL` de SSM, para no escribir su nombre en el repositorio.
+- **CORS de la API:** `CORS_ORIGINS` es la URL del frontend desplegado, más los orígenes extra de `api_cors_origins`, que ahora está vacío por defecto.
+- **Despliegue:** `infra/scripts/deploy-frontend.sh`
+  - Construye con `VITE_API_URL` apuntando a la API desplegada, y con la URL y la llave pública de la pasarela leídas de SSM, que son públicas.
+  - Sube `assets/` con `immutable` por un año y el resto con `max-age=0, must-revalidate`.
+  - Invalida en CloudFront los archivos sin hash.
+- **Verificado antes de desplegar:**
+  - `terraform validate` y un `plan` de solo lectura: 9 recursos nuevos y una revisión nueva de la tarea de la API, por `CORS_ORIGINS`.
+  - En Chrome, el frontend construido contra la API desplegada y servido con la misma CSP completó catálogo, formulario, tokenización con la tarjeta de prueba de sandbox y cotización, sin ninguna violación de CSP en la consola.
+
 **I7 — README final:** arquitectura, modelo de datos, URL pública de Swagger y colección de Postman en `docs/`, resultados de cobertura de ambas apps, URLs desplegadas, decisiones técnicas y uso de IA.
+
+Implementación:
+- **README de la raíz** reescrito con:
+  - URLs desplegadas (app, API y Swagger), tarjetas de prueba y flujo.
+  - Diagrama de arquitectura en AWS (Mermaid) y resumen de la arquitectura hexagonal con ROP y del frontend.
+  - Modelo de datos y tabla de la API.
+  - Cobertura de ambas apps, seguridad alineada con OWASP, decisiones técnicas, uso de IA, puesta en marcha local y despliegue.
+- El **modelo de datos** pasa al README de la raíz, que es donde lo pide la prueba, con las columnas que faltaban: `status_message` y `payment_requested_at`. El README del backend enlaza a él.
+- **Colección de Postman** en `docs/postman_collection.json` (v2.1) con 20 peticiones en cinco carpetas, en orden de uso.
+  - Sus scripts guardan en variables los ids y los tokens de los términos de pago.
+  - Incluye casos de error: id inválido, producto inexistente, stock insuficiente, campos desconocidos y webhook sin firma.
+  - `baseUrl` apunta a la API desplegada.
+  - Las peticiones que no crean datos se ejecutaron contra la API desplegada y respondieron lo esperado.
+- Se quitó del README del frontend una nota obsoleta de las primeras tareas.
 
 ---
 

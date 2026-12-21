@@ -1,0 +1,45 @@
+name: Infrastructure CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra.yml'
+  push:
+    branches: [develop, main]
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra.yml'
+  workflow_dispatch:
+
+# Least privilege: the workflow only reads the repository. It never talks to
+# AWS: there are no credentials here, and nothing is planned or applied.
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    name: Format and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TERRAFORM: docker run --rm -v ${{ github.workspace }}/infra:/w -w /w hashicorp/terraform:1.14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check formatting
+        run: $TERRAFORM fmt -check -recursive -diff
+
+      # Installs the providers pinned in .terraform.lock.hcl, without a backend.
+      - name: Init
+        run: $TERRAFORM init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate
+        run: $TERRAFORM validate

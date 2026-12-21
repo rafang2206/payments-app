@@ -101,75 +101,7 @@ No hay endpoints para crear ni editar productos: el catálogo se carga con el se
 
 ## Modelo de datos
 
-```mermaid
-erDiagram
-    products ||--o{ stock_reservations : "reserva unidades"
-    products ||--o{ transactions : "se compra en"
-    customers ||--o{ transactions : "hace"
-    transactions ||--o| stock_reservations : "aparta stock con"
-    transactions ||--o| deliveries : "se envía con"
-
-    products {
-        uuid id PK
-        varchar name
-        varchar description
-        bigint price_in_cents "mayor que 0"
-        integer stock "unidades físicas"
-        integer reserved_stock "0 <= reserved_stock <= stock"
-        varchar image_url
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    stock_reservations {
-        uuid id PK
-        uuid product_id FK
-        uuid transaction_id FK "único"
-        integer quantity "mayor que 0"
-        enum status "ACTIVE, CONSUMED, RELEASED"
-        timestamptz expires_at
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    customers {
-        uuid id PK
-        varchar full_name
-        varchar email "único, en minúsculas"
-        varchar phone
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    transactions {
-        uuid id PK
-        varchar reference "único"
-        enum status "PENDING, APPROVED, DECLINED, ERROR, VOIDED"
-        integer quantity "mayor que 0"
-        bigint product_amount_in_cents
-        bigint base_fee_in_cents
-        bigint delivery_fee_in_cents
-        bigint total_in_cents "suma de los tres anteriores"
-        varchar external_id "id de la pasarela, único, nulo hasta enviar el pago"
-        uuid customer_id FK
-        uuid product_id FK
-        timestamptz created_at
-        timestamptz updated_at
-    }
-    deliveries {
-        uuid id PK
-        uuid transaction_id FK "único"
-        varchar address
-        varchar city
-        varchar region
-        varchar postal_code "opcional"
-        enum status "PENDING, ASSIGNED, CANCELLED"
-        timestamptz created_at
-        timestamptz updated_at
-    }
-```
-
-- **Stock:** lo que se puede vender es `stock - reserved_stock`. Al crear una transacción se reservan unidades (`reserved_stock` sube y el `stock` no cambia). Si el pago se aprueba, bajan los dos; si falla o la reserva vence, solo baja `reserved_stock`.
-- **Montos:** en centavos de COP, como `bigint` para que ningún total se desborde. La base de datos comprueba que el total sea la suma del monto del producto y las tarifas.
-- **Tarjeta:** ninguna tabla guarda el número, el CVC, el titular, el vencimiento ni el token.
-- **Integridad:** cada restricción tiene nombre (`products_reserved_stock_within_stock`, `transactions_total_is_sum`, …), y las claves foráneas usan `ON DELETE RESTRICT` para que no se pueda borrar nada de lo que dependa una compra.
+El diagrama entidad-relación y las reglas de stock, montos e integridad están en el [README de la raíz](../../README.md#modelo-de-datos).
 
 ## Scripts
 
@@ -195,6 +127,38 @@ Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
 | `pnpm migration:run:prod` | Aplica las migraciones desde `dist/`, sin ts-node (despliegue) |
 | `pnpm seed` | Carga los productos de ejemplo; se puede repetir |
 | `pnpm seed:prod` | Igual que `seed`, desde `dist/` (despliegue) |
+
+## Docker
+
+`Dockerfile` construye la imagen de producción. Se construye desde la raíz del repositorio, porque necesita el workspace de pnpm y su lockfile:
+
+```bash
+docker build -f apps/backend/Dockerfile -t payments-backend .
+```
+
+- **Multi-stage:** la etapa `build` instala todas las dependencias, compila y separa las de producción con `pnpm deploy --prod`; la final solo lleva Node, `dist/` y esas dependencias. Pesa unos 80 MB comprimida.
+- **Sin root:** corre como el usuario `node` de la imagen oficial. Tampoco lleva npm, npx ni corepack, que no hacen falta para ejecutar la app.
+- **Sin secretos:** `.dockerignore` (en la raíz) funciona como lista blanca, así que ningún `.env` llega al contexto de build. Toda la configuración entra por variables de entorno al arrancar el contenedor (ver `.env.example`).
+- **TLS con RDS:** la imagen incluye las CA de Amazon RDS en `/etc/ssl/certs/rds-global-bundle.pem`. En AWS, `DATABASE_URL` termina en `?sslmode=verify-full&sslrootcert=<esa ruta>`, así que la API verifica el certificado y el nombre del servidor (ver `infra/`).
+- **Salud y apagado:** el `HEALTHCHECK` consulta `/health`. Node es el PID 1 y recibe `SIGTERM`: `/health` responde 503 durante 2 s y después Nest cierra las conexiones.
+
+Las migraciones y el seed se ejecutan con la misma imagen, como un paso aparte del despliegue y nunca al arrancar la app:
+
+```bash
+docker run --rm -e DATABASE_URL=... payments-backend node node_modules/typeorm/cli.js -d dist/shared/infrastructure/database/data-source.js migration:run
+```
+
+```bash
+docker run --rm -e DATABASE_URL=... payments-backend node dist/shared/infrastructure/database/seeds/run-seeds.js
+```
+
+Para arrancar la API en local contra el PostgreSQL de `docker compose`:
+
+```bash
+docker run --rm --env-file apps/backend/.env -e DATABASE_URL=postgresql://payments:payments@host.docker.internal:5432/payments -p 3000:3000 payments-backend
+```
+
+El CI construye la imagen en cada PR del backend y comprueba que no corre como root.
 
 ## Tests y cobertura
 
