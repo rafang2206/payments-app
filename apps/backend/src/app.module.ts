@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -7,17 +8,24 @@ import { ProductsModule } from './modules/products/products.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { AppConfigModule } from './shared/infrastructure/config/config.module';
 import { DatabaseModule } from './shared/infrastructure/database/database.module';
+import { requestValidationPipe } from './shared/infrastructure/http/request-validation.pipe';
+import { RuntimeModule } from './shared/infrastructure/runtime/runtime.module';
 
 @Module({
   imports: [
     AppConfigModule,
     DatabaseModule,
+    RuntimeModule,
     ProductsModule,
     CustomersModule,
     TransactionsModule,
     DeliveriesModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Bound here rather than in main.ts so that e2e tests validate too.
+    { provide: APP_PIPE, useFactory: requestValidationPipe },
+  ],
 })
 export class AppModule {}
