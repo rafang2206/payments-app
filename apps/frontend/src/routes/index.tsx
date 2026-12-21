@@ -4,11 +4,11 @@ export const Route = createFileRoute('/')({ component: Home })
 
 function Home() {
   return (
-    <div className="p-8">
-      <h1 className="text-4xl font-bold">Welcome to TanStack Start</h1>
-      <p className="mt-4 text-lg">
-        Edit <code>src/routes/index.tsx</code> to get started.
-      </p>
-    </div>
+    <section className="flex flex-col gap-2">
+      <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        Productos
+      </h1>
+      <p className="text-muted">Elige un producto y págalo con tarjeta.</p>
+    </section>
   )
 }

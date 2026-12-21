@@ -47,6 +47,18 @@ src/
 - Accesibilidad: cada campo con su etiqueta, foco atrapado dentro del modal, contraste suficiente y estados de carga anunciados.
 - Las devtools de TanStack solo se cargan en desarrollo.
 
+### Design tokens y componentes base
+
+- Los tokens viven en `@theme` de `src/styles.css`, con nombres semánticos: `primary`, `ink` (texto), `muted` y `subtle` (texto secundario), `canvas` y `surface` (fondos), `line` (bordes), y `success`, `danger`, `warning` e `info` con su variante `-soft` de fondo. Usa esas clases (`bg-primary`, `text-muted`, `border-line`), nunca colores sueltos de la paleta ni hexadecimales: así el aspecto cambia en un solo sitio. Todo par de texto y fondo cumple el contraste AA (4.5:1).
+- Formas y movimiento: `rounded-control` (botones y campos), `rounded-card`, `shadow-card`, `shadow-overlay`, y las animaciones `fade-in` y `sheet-in`, siempre con `motion-safe:`.
+- Los componentes base se importan de `#/shared/ui`:
+  - `AppShell`: cabecera, columna centrada (`max-w-5xl`) y pie con el aviso de sandbox. Lo monta la ruta raíz.
+  - `Button`: variantes `primary`, `secondary` y `ghost`; tamaños `md` (44 px) y `lg` (48 px); `loading` lo bloquea y muestra un spinner, con `loadingText` opcional. Úsalo en toda acción que llame a la API, para evitar dobles envíos.
+  - `Input`: etiqueta, `hint` y `error` enlazados al campo (`aria-describedby`, `aria-invalid`); `trailing` para el logo de la marca. El texto es de 16 px para que iOS no haga zoom.
+  - `Modal`: hoja inferior en móvil y tarjeta centrada desde `sm`. Atrapa el foco, cierra con Escape, el fondo o la X, bloquea el scroll y devuelve el foco. `dismissible={false}` mientras se procesa un pago; `initialFocus` para enfocar el primer campo.
+  - `Backdrop`, `Spinner` (con `label` es una región `status` que se anuncia; sin él es decorativo) y `Badge` (tonos `neutral`, `success`, `danger`, `warning` e `info`).
+- Los textos de la interfaz van en español; el código, en inglés. `cn()` de `#/shared/lib/cn` une clases condicionales.
+
 ## Configuración
 
 Variables en `.env` (con `.env.example` sin valores): `VITE_API_URL`, `VITE_PAYMENT_API_URL` y `VITE_PAYMENT_PUBLIC_KEY`.

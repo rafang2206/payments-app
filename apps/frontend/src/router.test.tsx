@@ -12,6 +12,9 @@ describe('router', () => {
 
     render(<RouterProvider router={router} />)
 
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Productos' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('main')).toBeInTheDocument()
   })
 })
