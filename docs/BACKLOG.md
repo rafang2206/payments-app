@@ -78,8 +78,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | 🟦 En progreso |
-| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ⬜ Pendiente |
+| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | ✅ Hecho |
+| F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | 🟦 En progreso |
 
 ### Fase 5 — Despliegue y entrega
 
@@ -467,6 +467,12 @@ Implementación B15:
 - Las únicas líneas sin cubrir son los tokens de inyección de los puertos, que solo usan los módulos de Nest. No se excluyen ni se cubren con tests artificiales: su peso en el total es mínimo y los e2e los recorren.
 - El umbral del 80 % en las cuatro métricas ya estaba en `jest.config.ts` y en el CI (I2).
 - La tabla de resultados está en la sección «Tests y cobertura» de `apps/backend/README.md`.
+
+Implementación F12:
+- El frontend también estaba por encima del umbral: 99,51 % de sentencias, 97,9 % de ramas, 99,15 % de funciones y 99,73 % de líneas, con 336 tests en 42 archivos.
+- Lo que queda sin cubrir son ramas de entorno (devtools solo en desarrollo, navegadores sin almacenamiento) y el reintento manual de un pago estancado desde `ProductsScreen`. El botón ya está probado en `CheckoutSummary`; probarlo en la pantalla exigiría simular las 20 consultas de 3 s, y no aporta.
+- El umbral del 80 % ya estaba en `jest.config.js` y en el CI (I2).
+- La tabla de resultados está en la sección «Tests y cobertura» de `apps/frontend/README.md`.
 
 ### Fase 5
 
