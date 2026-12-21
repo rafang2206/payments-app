@@ -10,6 +10,7 @@ import { fail, ok } from '../../../../shared/domain/result';
 import { Delivery } from '../../../deliveries/domain/delivery';
 import { StockReservation } from '../../../products/domain/stock-reservation';
 import { CreateTransactionUseCase } from '../../application/create-transaction.use-case';
+import { PayTransactionUseCase } from '../../application/pay-transaction.use-case';
 import { Transaction } from '../../domain/transaction';
 import { TransactionsController } from './transactions.controller';
 
@@ -32,10 +33,12 @@ const body = {
 
 const setup = () => {
   const createTransaction = { execute: jest.fn() };
+  const payTransaction = { execute: jest.fn() };
   const controller = new TransactionsController(
     createTransaction as unknown as CreateTransactionUseCase,
+    payTransaction as unknown as PayTransactionUseCase,
   );
-  return { controller, createTransaction };
+  return { controller, createTransaction, payTransaction };
 };
 
 describe('TransactionsController', () => {
@@ -88,6 +91,55 @@ describe('TransactionsController', () => {
 
     await expect(controller.create(body)).rejects.toMatchObject({
       status: HttpStatus.CONFLICT,
+    });
+  });
+
+  describe('pay', () => {
+    const payment = {
+      cardToken: 'tok_test_1234',
+      installments: 1,
+      acceptanceToken: 'jwt-a',
+      personalDataAuthToken: 'jwt-b',
+    };
+
+    it('returns the gateway status of the payment, without the card token', async () => {
+      const { controller, payTransaction } = setup();
+      payTransaction.execute.mockResolvedValue(
+        ok({
+          purchase,
+          externalId: 'ext-1',
+          status: 'APPROVED',
+          statusMessage: null,
+        }),
+      );
+
+      const response = await controller.pay(IDS.transaction, payment);
+
+      expect(response).toEqual({
+        transactionId: IDS.transaction,
+        reference: 'TX-20260115-0001',
+        externalId: 'ext-1',
+        status: 'APPROVED',
+        statusMessage: null,
+        totalInCents: 27_280_000,
+        currency: 'COP',
+      });
+      expect(JSON.stringify(response)).not.toContain('tok_test_1234');
+      expect(payTransaction.execute).toHaveBeenCalledWith(
+        IDS.transaction,
+        payment,
+      );
+    });
+
+    it('answers 409 when the payment was already sent', async () => {
+      const { controller, payTransaction } = setup();
+      payTransaction.execute.mockResolvedValue(
+        fail(new ConflictError('TRANSACTION_ALREADY_PROCESSED', 'Sent')),
+      );
+
+      await expect(
+        controller.pay(IDS.transaction, payment),
+      ).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
     });
   });
 });

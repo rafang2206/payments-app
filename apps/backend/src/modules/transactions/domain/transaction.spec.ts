@@ -67,6 +67,13 @@ describe('Transaction', () => {
       Transaction.restore(transactionProps({ externalId: 'ext-123' }))
         .wasSentToGateway,
     ).toBe(true);
+    expect(
+      Transaction.restore(
+        transactionProps({
+          paymentRequestedAt: new Date('2026-01-15T10:01:00Z'),
+        }),
+      ).wasSentToGateway,
+    ).toBe(true);
   });
 });
 

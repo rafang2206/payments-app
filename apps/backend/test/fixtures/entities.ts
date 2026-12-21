@@ -73,6 +73,7 @@ export const transactionProps = (
   deliveryFeeInCents: 1_000_000,
   totalInCents: 27_280_000,
   externalId: null,
+  paymentRequestedAt: null,
   customerId: IDS.customer,
   productId: IDS.product,
   createdAt: CREATED_AT,

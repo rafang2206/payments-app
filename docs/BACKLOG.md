@@ -53,8 +53,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | 🟦 En progreso |
-| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ⬜ Pendiente |
+| B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ✅ Hecho |
+| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | 🟦 En progreso |
 | B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ⬜ Pendiente |
 | B12 | `GET /transactions/:id` con sincronización del estado | B11 | ⬜ Pendiente |
 | B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ⬜ Pendiente |
@@ -264,6 +264,13 @@ Implementación:
 - El token de la tarjeta se reenvía a la pasarela y no se guarda ni se registra en logs.
 - Llama a la pasarela y consulta el estado durante un tiempo acotado; si sigue pendiente, responde con `PENDING` y el frontend continúa consultando con B12.
 - Es idempotente: una transacción que ya no está en `PENDING`, o que ya tiene id externo, no se vuelve a cobrar (409).
+
+Implementación:
+- Nueva columna `transactions.payment_requested_at` (migración `AddTransactionPaymentRequestedAt`). Antes de llamar a la pasarela, un `UPDATE` condicionado la marca solo si la transacción sigue `PENDING`, nunca se envió y su reserva está `ACTIVE` y vigente. Probado con 5 peticiones simultáneas: una responde 200, las demás 409, y la pasarela recibe una sola llamada.
+- Si la pasarela rechaza la petición (4xx), no creó nada: se libera la marca y el comprador puede reintentar. Tras un timeout o un 5xx la marca se mantiene, porque el pago pudo crearse: no se vuelve a enviar.
+- Se envía el total calculado en B9 con la firma de integridad, el email, el nombre y el teléfono del cliente y la dirección de entrega. El token de la tarjeta no se guarda ni se registra; un e2e revisa todas las tablas.
+- Se guarda el id externo y se consulta el estado hasta 5 veces cada 1,5 s (puerto `Delay`). Responde 200 con el último estado de la pasarela. Persistir el estado final y mover el stock es B11.
+- Pendiente para B12 y B13: la liberación de reservas vencidas debe excluir las transacciones con `payment_requested_at`. Una transacción marcada sin id externo (timeout al crear) solo se resuelve con el webhook (B13), que trae la referencia.
 
 **B11 — Finalizar la transacción**
 - Si el pago queda `APPROVED`: reduce el stock (`stock -= cantidad` y `reservedStock -= cantidad`), la reserva pasa a `CONSUMED` y la entrega a `ASSIGNED`.

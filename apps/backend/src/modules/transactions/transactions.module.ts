@@ -1,15 +1,20 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CLOCK } from '../../shared/domain/clock';
+import { DELAY } from '../../shared/domain/delay';
 import { ID_GENERATOR } from '../../shared/domain/id-generator';
 import { AppConfig } from '../../shared/infrastructure/config/app-config.service';
 import { provideUseCase } from '../../shared/infrastructure/provide-use-case';
 import { CustomersModule } from '../customers/customers.module';
 import { CUSTOMER_REPOSITORY } from '../customers/domain/customer.repository';
+import { PAYMENT_GATEWAY } from '../payment-gateway/domain/payment-gateway.port';
+import { PaymentGatewayModule } from '../payment-gateway/payment-gateway.module';
 import { PRODUCT_REPOSITORY } from '../products/domain/product.repository';
 import { ProductsModule } from '../products/products.module';
 import { CreateTransactionUseCase } from './application/create-transaction.use-case';
+import { PayTransactionUseCase } from './application/pay-transaction.use-case';
 import { CHECKOUT_SETTINGS, CheckoutSettings } from './domain/checkout';
+import { PAYMENT_POLLING, PaymentPolling } from './domain/payment';
 import { TRANSACTION_REPOSITORY } from './domain/transaction.repository';
 import { TransactionsController } from './infrastructure/http/transactions.controller';
 import { TransactionOrmEntity } from './infrastructure/persistence/transaction.orm-entity';
@@ -21,6 +26,7 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
     TypeOrmModule.forFeature([TransactionOrmEntity]),
     ProductsModule,
     CustomersModule,
+    PaymentGatewayModule,
   ],
   controllers: [TransactionsController],
   providers: [
@@ -40,6 +46,19 @@ import { TypeOrmTransactionRepository } from './infrastructure/persistence/typeo
       ID_GENERATOR,
       CLOCK,
       CHECKOUT_SETTINGS,
+    ]),
+    {
+      // Up to ~7.5 s waiting for the gateway, plus the time of each read.
+      provide: PAYMENT_POLLING,
+      useValue: { attempts: 5, intervalMs: 1500 } satisfies PaymentPolling,
+    },
+    provideUseCase(PayTransactionUseCase, [
+      TRANSACTION_REPOSITORY,
+      CUSTOMER_REPOSITORY,
+      PAYMENT_GATEWAY,
+      CLOCK,
+      DELAY,
+      PAYMENT_POLLING,
     ]),
   ],
 })

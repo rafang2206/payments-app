@@ -37,6 +37,12 @@ export interface TransactionProps {
   totalInCents: number;
   /** The gateway's id, set once the payment is sent; `null` before that. */
   externalId: string | null;
+  /**
+   * When the payment was claimed to be sent to the gateway; `null` before.
+   * Once set, the transaction is never charged again and its reservation no
+   * longer expires.
+   */
+  paymentRequestedAt: Date | null;
   customerId: string;
   productId: string;
   createdAt: Date;
@@ -57,6 +63,7 @@ export class Transaction {
   readonly deliveryFeeInCents: number;
   readonly totalInCents: number;
   readonly externalId: string | null;
+  readonly paymentRequestedAt: Date | null;
   readonly customerId: string;
   readonly productId: string;
   readonly createdAt: Date;
@@ -72,6 +79,7 @@ export class Transaction {
     this.deliveryFeeInCents = props.deliveryFeeInCents;
     this.totalInCents = props.totalInCents;
     this.externalId = props.externalId;
+    this.paymentRequestedAt = props.paymentRequestedAt;
     this.customerId = props.customerId;
     this.productId = props.productId;
     this.createdAt = props.createdAt;
@@ -128,6 +136,7 @@ export class Transaction {
       deliveryFeeInCents,
       totalInCents: productAmountInCents + baseFeeInCents + deliveryFeeInCents,
       externalId: null,
+      paymentRequestedAt: null,
       customerId: props.customerId,
       productId: props.productId,
       createdAt: props.now,
@@ -145,8 +154,8 @@ export class Transaction {
     return this.status === TransactionStatus.Pending;
   }
 
-  /** Whether the payment was already sent to the gateway. */
+  /** Whether the payment was already sent, or is being sent, to the gateway. */
   get wasSentToGateway(): boolean {
-    return this.externalId !== null;
+    return this.externalId !== null || this.paymentRequestedAt !== null;
   }
 }

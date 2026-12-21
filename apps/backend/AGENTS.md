@@ -52,7 +52,7 @@ src/
   - Usa `z.strictObject` para rechazar campos desconocidos, `.partial()` para los PATCH (con `.refine` si debe venir al menos un campo) y `.nullable()` solo donde `null` tenga sentido.
   - El tipo del body (`z.infer`) se importa con `import { type ... }`: con `emitDecoratorMetadata`, un tipo en la firma de un método decorado tiene que ser solo de tipo.
   - El esquema valida la forma; el dominio vuelve a validar y normalizar en `create`.
-- La hora y los ids nuevos llegan a los casos de uso por los puertos `Clock` (`CLOCK`) e `IdGenerator` (`ID_GENERATOR`) de `src/shared/domain/`, que `RuntimeModule` provee globalmente; en los tests se pasan objetos fijos. Los casos de uso se registran con `provideUseCase(CasoDeUso, [TOKENS...])` de `src/shared/infrastructure/provide-use-case.ts`, con los tokens en el orden del constructor.
+- La hora, los ids nuevos y las esperas llegan a los casos de uso por los puertos `Clock` (`CLOCK`), `IdGenerator` (`ID_GENERATOR`) y `Delay` (`DELAY`) de `src/shared/domain/`, que `RuntimeModule` provee globalmente; en los tests se pasan objetos fijos. Los casos de uso se registran con `provideUseCase(CasoDeUso, [TOKENS...])` de `src/shared/infrastructure/provide-use-case.ts`, con los tokens en el orden del constructor.
 - Las escrituras que dependen del estado (upsert, cambios solo si algo sigue `PENDING`) se hacen en **una sola sentencia** condicionada (`ON CONFLICT`, `UPDATE … WHERE status = …`), no leyendo y luego escribiendo, para que sean atómicas frente a peticiones concurrentes.
 - Las entidades del ORM no salen de `infrastructure/`; siempre se mapean a entidades de dominio.
 
@@ -115,6 +115,8 @@ src/
   - Sus logs llevan solo la operación, el estado HTTP, el tipo de error y los nombres de los campos rechazados; nunca cabeceras, cuerpos ni valores.
   - La firma de integridad (`integrity-signature.ts`) se calcula solo en el servidor, con el monto que calculó el servidor.
   - La tarjeta se tokeniza en el navegador con la llave pública; el backend nunca recibe el número de la tarjeta.
+  - **Un pago se envía una sola vez.** Antes de llamar a la pasarela, `claimForPayment` marca `payment_requested_at` con un `UPDATE` condicionado (transacción `PENDING`, sin enviar, reserva `ACTIVE` y vigente). Solo si la pasarela rechaza la petición (4xx) se libera la marca; tras un timeout o un error 5xx se mantiene, porque el pago pudo crearse. Una reserva cuya transacción tiene `payment_requested_at` ya no caduca.
+  - En los e2e, la pasarela se simula sustituyendo `FETCH` (así se prueba también el adaptador) y `DELAY` (para no esperar).
 - Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
 ## Tests
