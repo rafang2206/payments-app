@@ -60,6 +60,8 @@ Una petición que no cumple su esquema responde 400 `INVALID_REQUEST` y añade `
 |---|---|---|
 | `GET /health` | Liveness: `{ status: 'ok' }` sin tocar la base de datos | — |
 | `GET /ready` | Readiness: comprueba la base de datos. Tras `SIGTERM` responde 503 durante 2 s, para que el balanceador deje de enviar tráfico | 503 |
+| `GET /payment-terms` | Los contratos de la pasarela que el comprador acepta antes de pagar: `endUserPolicy` y `personalDataAuth`, cada uno con `token` y `permalink` | 502 si la pasarela falla |
+| `GET /card-encryption-key` | `{ publicKey }`: la llave RSA pública (PEM) de la pasarela, con la que el navegador cifra la tarjeta antes de tokenizarla | 502 si la pasarela falla |
 | `GET /products` | Catálogo ordenado por nombre, con `stock`, `reservedStock` y `availableStock` | — |
 | `GET /products/:id` | Un producto | 400 `INVALID_PRODUCT_ID` si el id no es un UUID, 404 `PRODUCT_NOT_FOUND` |
 | `GET /products/:id/stock` | Solo `productId`, `stock`, `reservedStock` y `availableStock`, para refrescar el stock | Los mismos |

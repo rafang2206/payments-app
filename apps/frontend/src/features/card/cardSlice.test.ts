@@ -13,6 +13,8 @@ const tokenized = {
   brand: 'VISA' as const,
   lastFour: '4242',
   installments: 3,
+  acceptanceToken: 'acceptance-fake',
+  personalDataAuthToken: 'personal-data-fake',
 }
 
 describe('cardSlice', () => {

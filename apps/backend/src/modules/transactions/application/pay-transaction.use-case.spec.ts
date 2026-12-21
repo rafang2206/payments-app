@@ -75,6 +75,7 @@ const setup = () => {
   } satisfies jest.Mocked<CustomerRepository>;
   const gateway = {
     getAcceptanceTokens: jest.fn(),
+    getCardEncryptionKey: jest.fn(),
     createCardPayment: jest.fn().mockResolvedValue(ok(gatewayTx('PENDING'))),
     findTransaction: jest.fn().mockResolvedValue(ok(gatewayTx('APPROVED'))),
   } satisfies jest.Mocked<PaymentGatewayPort>;
