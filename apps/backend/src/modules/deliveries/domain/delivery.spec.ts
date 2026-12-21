@@ -43,3 +43,56 @@ describe('Delivery', () => {
     expect(Delivery.restore(props)).toMatchObject(props);
   });
 });
+
+describe('Delivery.changeAddress', () => {
+  const NOW = new Date('2026-01-15T11:00:00.000Z');
+  const pending = Delivery.restore(deliveryProps());
+
+  it('changes only the given fields and moves updatedAt', () => {
+    expect(pending.changeAddress({ city: ' Bogotá ' }, NOW)).toMatchObject({
+      ok: true,
+      value: {
+        city: 'Bogotá',
+        address: pending.address,
+        postalCode: pending.postalCode,
+        createdAt: pending.createdAt,
+        updatedAt: NOW,
+      },
+    });
+  });
+
+  it('removes the postal code with null and keeps it when undefined', () => {
+    expect(pending.changeAddress({ postalCode: null }, NOW)).toMatchObject({
+      value: { postalCode: null },
+    });
+    expect(
+      pending.changeAddress({ postalCode: undefined, city: 'Cali' }, NOW),
+    ).toMatchObject({ value: { postalCode: '050021', city: 'Cali' } });
+  });
+
+  it('validates the new values', () => {
+    const result = pending.changeAddress({ address: ' ' }, NOW);
+
+    expect(result.match({ ok: () => '', fail: (e) => e.code })).toBe(
+      'INVALID_ADDRESS',
+    );
+  });
+
+  it.each(['ASSIGNED', 'CANCELLED'] as const)(
+    'refuses to change a %s delivery',
+    (status) => {
+      const delivery = Delivery.restore(deliveryProps({ status }));
+
+      expect(delivery.isEditable).toBe(false);
+      expect(
+        delivery
+          .changeAddress({ city: 'Cali' }, NOW)
+          .match({ ok: () => '', fail: (e) => e.code }),
+      ).toBe('DELIVERY_NOT_EDITABLE');
+    },
+  );
+
+  it('is editable while pending', () => {
+    expect(pending.isEditable).toBe(true);
+  });
+});

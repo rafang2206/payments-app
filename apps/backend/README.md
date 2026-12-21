@@ -45,6 +45,36 @@ pnpm seed
 
 Carga el catálogo de productos ficticios. Se puede repetir: actualiza los textos, el precio y la imagen, pero nunca toca el stock ni las reservas. Las imágenes son WebP de 800 × 800 y las sirve el frontend desde `apps/frontend/public/products/`.
 
+## Endpoints
+
+Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde `code` es un identificador estable (`PRODUCT_NOT_FOUND`). Una petición que no cumple su esquema responde 400 `INVALID_REQUEST` y añade `errors: [{ field, message }]`. Los campos desconocidos se rechazan. Los montos están en centavos de COP.
+
+| Método y ruta | Respuesta | Errores |
+|---|---|---|
+| `GET /products` | Catálogo ordenado por nombre, con `stock`, `reservedStock` y `availableStock` | — |
+| `GET /products/:id` | Un producto | 400 `INVALID_PRODUCT_ID` si el id no es un UUID, 404 `PRODUCT_NOT_FOUND` |
+| `GET /products/:id/stock` | Solo `productId`, `stock`, `reservedStock` y `availableStock`, para refrescar el stock | Los mismos |
+| `POST /customers` | Crea el cliente (201) o, si el email ya existe, actualiza su nombre y teléfono y conserva su id (200). Body: `fullName`, `email`, `phone` | 400 `INVALID_REQUEST` |
+| `GET /customers/:id` | Un cliente | 400 `INVALID_CUSTOMER_ID`, 404 `CUSTOMER_NOT_FOUND` |
+| `GET /deliveries/:id` | Una entrega, con `editable` | 400 `INVALID_DELIVERY_ID`, 404 `DELIVERY_NOT_FOUND` |
+| `PATCH /deliveries/:id` | Corrige la dirección mientras la transacción siga `PENDING`. Body: cualquier subconjunto de `address`, `city`, `region` y `postalCode` (`null` lo quita) | 400 `INVALID_REQUEST`, 404, 409 `DELIVERY_NOT_EDITABLE` |
+
+No hay endpoints para crear ni editar productos: el catálogo se carga con el seed.
+
+```json
+{
+  "id": "5b3c8a1e-2f4d-4e6a-9b7c-1d2e3f4a5b01",
+  "name": "Audífonos inalámbricos Nébula",
+  "description": "Audífonos de diadema con cancelación activa de ruido…",
+  "priceInCents": 24990000,
+  "currency": "COP",
+  "stock": 15,
+  "reservedStock": 2,
+  "availableStock": 13,
+  "imageUrl": "/products/wireless-headphones.webp"
+}
+```
+
 ## Modelo de datos
 
 ```mermaid

@@ -44,6 +44,16 @@ src/
 - `application/` depende solo de `domain/`. Los casos de uso reciben los puertos por inyección, registrados con un token (`Symbol`) y `useClass` en el módulo.
 - El lint hace cumplir estas dos reglas (`no-restricted-imports` en `.oxlintrc.json`): falla si `domain/` o `application/` importan `@nestjs/*`, el ORM, librerías HTTP o `infrastructure/`, o si `domain/` importa `application/`. Si añades una librería de infraestructura, súmala a esa lista.
 - Los **controllers no contienen lógica de negocio**: validan la entrada con DTOs, llaman a un caso de uso y traducen el resultado a HTTP.
+- Como `application/` no puede importar Nest, los casos de uso son clases sin decoradores que reciben los puertos por constructor. El módulo los registra con `useFactory` e `inject: [TOKEN_DEL_PUERTO]` (ver `products.module.ts`). El adaptador del puerto se registra con `{ provide: TOKEN, useClass: Adaptador }`.
+- Los puertos de lectura devuelven `null` en el carril de éxito cuando algo no existe; el caso de uso decide si eso es un error (`NotFoundError`). Los errores de cada contexto se crean con funciones de `domain/<entidad>.errors.ts` (`productNotFound(id)`).
+- Las respuestas HTTP son clases `*Response` con un `static from(entidad)` en `infrastructure/http/`; nunca se devuelve la entidad de dominio ni la del ORM.
+- Los ids de ruta se validan con `uuidParam('INVALID_<RECURSO>_ID')` de `src/shared/infrastructure/http/uuid-param.pipe.ts`, que responde 400 con el mismo cuerpo que los errores de dominio.
+- **Validación de las peticiones con Zod**, no con class-validator. Cada body o query declara un esquema en `infrastructure/http/<recurso>.schemas.ts` y se usa con `@Body({ schema })`. El `StandardSchemaValidationPipe` de Nest está registrado como `APP_PIPE` en `AppModule` (así también valida en los e2e) y responde 400 con `{ statusCode, code: 'INVALID_REQUEST', message, errors: [{ field, message }] }`.
+  - Usa `z.strictObject` para rechazar campos desconocidos, `.partial()` para los PATCH (con `.refine` si debe venir al menos un campo) y `.nullable()` solo donde `null` tenga sentido.
+  - El tipo del body (`z.infer`) se importa con `import { type ... }`: con `emitDecoratorMetadata`, un tipo en la firma de un método decorado tiene que ser solo de tipo.
+  - El esquema valida la forma; el dominio vuelve a validar y normalizar en `create`.
+- La hora y los ids nuevos llegan a los casos de uso por los puertos `Clock` (`CLOCK`) e `IdGenerator` (`ID_GENERATOR`) de `src/shared/domain/`, que `RuntimeModule` provee globalmente; en los tests se pasan objetos fijos. Los casos de uso se registran con `provideUseCase(CasoDeUso, [TOKENS...])` de `src/shared/infrastructure/provide-use-case.ts`, con los tokens en el orden del constructor.
+- Las escrituras que dependen del estado (upsert, cambios solo si algo sigue `PENDING`) se hacen en **una sola sentencia** condicionada (`ON CONFLICT`, `UPDATE … WHERE status = …`), no leyendo y luego escribiendo, para que sean atómicas frente a peticiones concurrentes.
 - Las entidades del ORM no salen de `infrastructure/`; siempre se mapean a entidades de dominio.
 
 ## Railway Oriented Programming
@@ -91,6 +101,7 @@ src/
 - Cada migración debe tener un `down` que la revierta. `pnpm migration:check` (también en CI) falla si una entidad cambió sin su migración.
 - Los logs de la base de datos pasan por `RedactedTypeOrmLogger`: registra los errores y las consultas lentas **sin sus parámetros**, porque los loggers de TypeORM imprimen los valores (emails, teléfonos, direcciones). No lo sustituyas ni actives `logging: true`.
 - El seed vive en `src/shared/infrastructure/database/seeds/` (`pnpm seed`), valida cada producto con `Product.create` y se puede repetir sin tocar el stock. Las imágenes del catálogo las sirve el frontend desde `apps/frontend/public/products/`.
+- Los e2e preparan los datos con `test/fixtures/database.ts` (`truncateAll`, `insertPurchase`).
 - Los e2e usan la base de datos `payments_test` de `docker-compose.yml`; `test/global-setup.ts` le aplica las migraciones antes de empezar y se ejecutan en serie (`maxWorkers: 1`) porque comparten la base de datos. En CI, el workflow del backend levanta un PostgreSQL propio. Los *builders* de props de cada entidad están en `test/fixtures/entities.ts`.
 
 ## Datos y seguridad
@@ -98,7 +109,7 @@ src/
 - Montos siempre enteros en centavos de COP.
 - Las operaciones de stock (reservar, reducir, liberar) son atómicas y van dentro de una transacción de base de datos.
 - Nunca registres en logs el token de tarjeta, las llaves de la pasarela ni datos personales completos.
-- Validación global con `whitelist` y `forbidNonWhitelisted`; cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos).
+- Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
 ## Tests
 
