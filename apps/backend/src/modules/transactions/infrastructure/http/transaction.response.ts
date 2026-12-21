@@ -59,7 +59,7 @@ export class PaymentResponse {
   reference: string;
   /** The gateway's id for this payment. */
   externalId: string;
-  /** The gateway's latest status; `PENDING` if it had not settled yet. */
+  /** The stored status; `PENDING` if the gateway had not settled yet. */
   status: TransactionStatus;
   statusMessage: string | null;
   totalInCents: number;

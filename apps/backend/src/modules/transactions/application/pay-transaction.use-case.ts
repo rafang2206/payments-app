@@ -25,6 +25,7 @@ import {
   transactionNotFound,
 } from '../domain/transaction.errors';
 import { TransactionRepository } from '../domain/transaction.repository';
+import { FinalizeTransactionUseCase } from './finalize-transaction.use-case';
 
 /** Deliveries happen in Colombia only. */
 const SHIPPING_COUNTRY = 'CO';
@@ -37,8 +38,9 @@ interface ClaimedPayment {
 /**
  * Charges a `PENDING` purchase once. It claims the transaction atomically,
  * sends the card payment with the amount computed by the server, stores the
- * gateway's id and reads the status for a bounded time; if the gateway has
- * not settled by then, the outcome is `PENDING`.
+ * gateway's id and reads the status for a bounded time. A final status is
+ * applied at once (`FinalizeTransactionUseCase`); if the gateway has not
+ * settled by then, the outcome is `PENDING`.
  *
  * Fails with `TRANSACTION_NOT_FOUND`, `TRANSACTION_ALREADY_PROCESSED`,
  * `RESERVATION_EXPIRED` or a `PAYMENT_GATEWAY_*` error. After a timeout or
@@ -53,6 +55,7 @@ export class PayTransactionUseCase {
     private readonly clock: Clock,
     private readonly delay: Delay,
     private readonly polling: PaymentPolling,
+    private readonly finalizeTransaction: FinalizeTransactionUseCase,
   ) {}
 
   async execute(
@@ -110,12 +113,17 @@ export class PayTransactionUseCase {
       );
       return recorded.flatMapAsync(async () => {
         const latest = await this.waitForFinalStatus(sent);
-        return ok({
-          purchase,
-          externalId: sent.id,
+        const finalized = await this.finalizeTransaction.execute({
+          transactionId: transaction.id,
           status: latest.status,
           statusMessage: latest.statusMessage,
         });
+        return finalized.map((stored) => ({
+          purchase: stored,
+          externalId: sent.id,
+          status: stored.transaction.status,
+          statusMessage: stored.transaction.statusMessage,
+        }));
       });
     });
   }

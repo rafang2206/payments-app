@@ -169,8 +169,40 @@ describe('Payments (e2e)', () => {
       payment_method: { type: 'CARD', token: CARD_TOKEN, installments: 1 },
     });
     const row = await rowOf(purchase.id);
-    expect(row).toMatchObject({ external_id: 'ext-123' });
+    expect(row).toMatchObject({ external_id: 'ext-123', status: 'APPROVED' });
     expect(row.payment_requested_at).not.toBeNull();
+    // The approved units left the stock and are no longer reserved.
+    const [product] = await dataSource.query(
+      'SELECT stock, reserved_stock FROM products WHERE id = $1',
+      [IDS.product],
+    );
+    expect(product).toEqual({ stock: 3, reserved_stock: 0 });
+  });
+
+  it('releases the units when the gateway declines', async () => {
+    const purchase = await openPurchase();
+    gateway.answerCreate(
+      jsonResponse(201, {
+        data: {
+          id: 'ext-123',
+          reference: purchase.reference,
+          status: 'DECLINED',
+          status_message: 'Fondos insuficientes',
+        },
+      }),
+    );
+
+    const { body } = await pay(purchase.id).expect(200);
+
+    expect(body).toMatchObject({
+      status: 'DECLINED',
+      statusMessage: 'Fondos insuficientes',
+    });
+    const [product] = await dataSource.query(
+      'SELECT stock, reserved_stock FROM products WHERE id = $1',
+      [IDS.product],
+    );
+    expect(product).toEqual({ stock: 5, reserved_stock: 0 });
   });
 
   it('never stores the card token', async () => {
@@ -199,6 +231,10 @@ describe('Payments (e2e)', () => {
     const { body } = await pay(purchase.id).expect(200);
 
     expect(body.status).toBe('PENDING');
+    await expect(rowOf(purchase.id)).resolves.toMatchObject({
+      status: 'PENDING',
+      external_id: 'ext-123',
+    });
   });
 
   it('charges once: a second request answers 409 without calling the gateway', async () => {

@@ -54,8 +54,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
 | B9 | Caso de uso: crear la transacción en `PENDING` y reservar stock | B6, B7 | ✅ Hecho |
-| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | 🟦 En progreso |
-| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | ⬜ Pendiente |
+| B10 | Caso de uso: procesar el pago con la pasarela | B8, B9 | ✅ Hecho |
+| B11 | Caso de uso: finalizar la transacción (estado, stock y entrega) | B10 | 🟦 En progreso |
 | B12 | `GET /transactions/:id` con sincronización del estado | B11 | ⬜ Pendiente |
 | B13 | Webhook de eventos de la pasarela con validación de firma (opcional) | B11 | ⬜ Pendiente |
 | B14 | Swagger, validación global, errores, health check y seguridad OWASP | B6 | ⬜ Pendiente |
@@ -277,8 +277,14 @@ Implementación:
 - Si queda `DECLINED`, `ERROR` o `VOIDED`: libera la reserva (`reservedStock -= cantidad`, reserva `RELEASED`) sin tocar el `stock`, y la entrega pasa a `CANCELLED`.
 - Todo ocurre en una transacción de base de datos.
 - Es idempotente: solo actúa sobre reservas `ACTIVE`, así que finalizar dos veces no reduce ni libera dos veces.
-- Todo ocurre en una transacción de base de datos.
 - Tests de cada camino del flujo ROP.
+
+Implementación:
+- `settlementFor(estado)` en el dominio decide el efecto: `APPROVED` consume la reserva, baja `stock` y `reservedStock` juntos y asigna la entrega; `DECLINED`, `ERROR` y `VOIDED` liberan la reserva (solo baja `reservedStock`) y cancelan la entrega. `PENDING` no cambia nada.
+- El repositorio lo aplica en una transacción de base de datos que bloquea la fila de la transacción (`pessimistic_write`). Si ya no está `PENDING`, no hace nada. Las unidades solo se mueven si la reserva pasó de `ACTIVE` en esa misma operación.
+- Nueva columna `transactions.status_message` (migración `AddTransactionStatusMessage`) con la explicación de la pasarela, por ejemplo «Fondos insuficientes», para la pantalla de estado final.
+- El pago (B10) finaliza en cuanto la pasarela da un estado final, así que su respuesta refleja lo guardado.
+- Los e2e prueban cada estado, la repetición (incluso con un estado distinto) y 5 finalizaciones concurrentes: el stock se mueve una sola vez.
 
 **B12 — Consultar transacción**
 - `GET /transactions/:id` devuelve el estado, el desglose y la entrega.

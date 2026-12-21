@@ -116,6 +116,7 @@ describe('Database schema (e2e)', () => {
       status: 'PENDING',
       externalId: null,
       paymentRequestedAt: null,
+      statusMessage: null,
     });
     expect(delivery).toMatchObject({ city: 'Medellín', status: 'PENDING' });
   });

@@ -116,6 +116,7 @@ src/
   - La firma de integridad (`integrity-signature.ts`) se calcula solo en el servidor, con el monto que calculó el servidor.
   - La tarjeta se tokeniza en el navegador con la llave pública; el backend nunca recibe el número de la tarjeta.
   - **Un pago se envía una sola vez.** Antes de llamar a la pasarela, `claimForPayment` marca `payment_requested_at` con un `UPDATE` condicionado (transacción `PENDING`, sin enviar, reserva `ACTIVE` y vigente). Solo si la pasarela rechaza la petición (4xx) se libera la marca; tras un timeout o un error 5xx se mantiene, porque el pago pudo crearse. Una reserva cuya transacción tiene `payment_requested_at` ya no caduca.
+  - **Finalizar** (`FinalizeTransactionUseCase`) es la única forma de aplicar un estado final: la usan el pago (B10), la consulta (B12) y el webhook (B13). `settlementFor` decide qué pasa con la reserva, el stock y la entrega; el repositorio lo aplica en una transacción de base de datos con `SELECT … FOR UPDATE` sobre la transacción, y no hace nada si ya no está `PENDING`.
   - En los e2e, la pasarela se simula sustituyendo `FETCH` (así se prueba también el adaptador) y `DELAY` (para no esperar).
 - Cada endpoint valida casos reales (ids mal formados, cantidades no positivas, recursos inexistentes, estados no permitidos). Los campos desconocidos se rechazan (`z.strictObject`), para que nadie pueda fijar ids, estados o montos desde el body.
 
