@@ -130,6 +130,7 @@ describe('payTransaction', () => {
     await expect(payTransaction('txn 1', payment)).resolves.toEqual({
       status: 'APPROVED',
       statusMessage: null,
+      paymentSent: true,
     })
     expect(callOf(fetch)[0]).toBe(`${API}/transactions/txn%201/payment`)
     expect(sentBody(fetch)).toEqual(payment)
@@ -160,14 +161,33 @@ describe('fetchTransactionStatus', () => {
       body: aTransactionBody({
         status: 'DECLINED',
         statusMessage: 'Fondos insuficientes',
+        paymentSent: true,
       }),
     })
 
     await expect(fetchTransactionStatus('txn-1')).resolves.toEqual({
       status: 'DECLINED',
       statusMessage: 'Fondos insuficientes',
+      paymentSent: true,
     })
     expect(callOf(fetch)[0]).toBe(`${API}/transactions/txn-1`)
+  })
+
+  it('tells a payment that never reached the gateway', async () => {
+    mockFetch({ body: aTransactionBody() })
+
+    await expect(fetchTransactionStatus('txn-1')).resolves.toMatchObject({
+      status: 'PENDING',
+      paymentSent: false,
+    })
+  })
+
+  it('counts the payment as sent when the API does not say', async () => {
+    mockFetch({ body: { status: 'PENDING' } })
+
+    await expect(fetchTransactionStatus('txn-1')).resolves.toMatchObject({
+      paymentSent: true,
+    })
   })
 
   it('rejects an unknown status', async () => {

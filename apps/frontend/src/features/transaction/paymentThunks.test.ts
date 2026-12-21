@@ -13,6 +13,7 @@ import {
   PAY_ERROR,
   PAY_EXPIRED_ERROR,
   PAY_MISSING_DATA_ERROR,
+  PAY_NOT_SENT_ERROR,
   PAY_OFFLINE_ERROR,
   PAY_OUT_OF_STOCK_ERROR,
   payPurchase,
@@ -28,8 +29,9 @@ const paid = (status: string, statusMessage: string | null = null) => ({
   body: { transactionId: 'txn-1', status, statusMessage, externalId: 'x' },
 })
 const read = (status: string, statusMessage: string | null = null) => ({
-  body: aTransactionBody({ status, statusMessage }),
+  body: aTransactionBody({ status, statusMessage, paymentSent: true }),
 })
+const unsent = { body: aTransactionBody() }
 const apiError = (status: number, code: string) => ({
   status,
   body: { statusCode: status, code, message: 'x' },
@@ -166,7 +168,11 @@ describe('payPurchase', () => {
       error: PAY_CARD_REJECTED_ERROR,
     })
     expect(state.checkout.step).toBe('details')
-    expect(state.transaction.current).toBeNull()
+    // The same purchase, with its reservation, is paid with the next card.
+    expect(state.transaction.current).toMatchObject({
+      id: 'txn-1',
+      paymentSent: false,
+    })
     expect(state.card.token).toBeNull()
   })
 
@@ -176,9 +182,13 @@ describe('payPurchase', () => {
       apiError(409, 'RESERVATION_EXPIRED'),
       PAY_EXPIRED_ERROR,
     ],
-    ['a rejected request', apiError(400, 'INVALID_REQUEST'), PAY_ERROR],
+    [
+      'TRANSACTION_NOT_FOUND',
+      apiError(404, 'TRANSACTION_NOT_FOUND'),
+      PAY_ERROR,
+    ],
   ])(
-    'can be retried after %s, keeping the card',
+    'drops the purchase after %s, keeping the card for a new one',
     async (_, failure, message) => {
       mockFetch(customer, created, failure)
       const store = readyToPay()
@@ -193,6 +203,91 @@ describe('payPurchase', () => {
       expect(store.getState().card.token).toBe('tok_test_1')
     },
   )
+
+  it('keeps the purchase and the card after a rejected request', async () => {
+    mockFetch(customer, created, apiError(400, 'INVALID_REQUEST'))
+    const store = readyToPay()
+
+    await store.dispatch(payPurchase(fast))
+
+    expect(store.getState().payment.error).toBe(PAY_ERROR)
+    expect(store.getState().transaction.current).toMatchObject({
+      id: 'txn-1',
+      paymentSent: false,
+    })
+    expect(store.getState().card.token).toBe('tok_test_1')
+  })
+
+  it('marks the payment as sent before the request leaves', async () => {
+    const store = readyToPay()
+    let sentWhenRequested: boolean | undefined
+    mockFetch(customer, created, paid('APPROVED'))
+    const fetch = global.fetch as jest.Mock
+    const answer = fetch.getMockImplementation()!
+    fetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/payment')) {
+        sentWhenRequested = store.getState().transaction.current?.paymentSent
+      }
+      return answer(url, init)
+    })
+
+    await store.dispatch(payPurchase(fast))
+
+    expect(sentWhenRequested).toBe(true)
+  })
+
+  it('pays an unpaid purchase again instead of opening another', async () => {
+    const fetch = mockFetch(paid('APPROVED'))
+    const store = makeStore({
+      ...readyToPay().getState(),
+      transaction: { current: aTransaction() },
+    })
+
+    await store.dispatch(payPurchase(fast))
+
+    expect(urls(fetch)).toEqual(['POST /transactions/txn-1/payment'])
+    expect(store.getState().transaction.current?.status).toBe('APPROVED')
+  })
+
+  it.each([
+    ['what is bought changed', { current: aTransaction({ purchaseKey: 'x' }) }],
+    [
+      'it was already paid',
+      { current: aTransaction({ status: 'DECLINED', paymentSent: true }) },
+    ],
+  ])('opens a new purchase when %s', async (_, transaction) => {
+    const fetch = mockFetch(
+      customer,
+      { status: 201, body: aTransactionBody({ id: 'txn-2' }) },
+      paid('APPROVED'),
+    )
+    const store = makeStore({ ...readyToPay().getState(), transaction })
+
+    await store.dispatch(payPurchase(fast))
+
+    expect(urls(fetch)).toEqual([
+      'POST /customers',
+      'POST /transactions',
+      'POST /transactions/txn-2/payment',
+    ])
+    expect(store.getState().transaction.current?.id).toBe('txn-2')
+  })
+
+  it('asks for the card again when a payment never reached the gateway', async () => {
+    mockFetch(customer, created, { reject: true }, unsent)
+    const store = readyToPay()
+
+    await store.dispatch(payPurchase(fast))
+
+    const state = store.getState()
+    expect(state.payment.error).toBe(PAY_NOT_SENT_ERROR)
+    expect(state.checkout.step).toBe('details')
+    expect(state.transaction.current).toMatchObject({
+      id: 'txn-1',
+      status: 'PENDING',
+      paymentSent: false,
+    })
+  })
 
   it.each([
     [
@@ -249,6 +344,24 @@ describe('payPurchase', () => {
 })
 
 describe('resumePayment', () => {
+  it('sends a payment interrupted by a refresh back to the card form', async () => {
+    mockFetch(unsent)
+    const store = makeStore({
+      checkout: {
+        ...initialCheckoutState,
+        step: 'summary',
+        productId: 'prod-1',
+      },
+      transaction: { current: aTransaction({ paymentSent: true }) },
+    })
+
+    await store.dispatch(resumePayment(fast))
+
+    expect(store.getState().checkout.step).toBe('details')
+    expect(store.getState().payment.error).toBe(PAY_NOT_SENT_ERROR)
+    expect(store.getState().transaction.current?.paymentSent).toBe(false)
+  })
+
   it('follows a payment sent before a refresh', async () => {
     mockFetch(read('APPROVED'))
     const store = makeStore({

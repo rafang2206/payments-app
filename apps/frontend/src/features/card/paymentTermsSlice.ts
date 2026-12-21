@@ -1,11 +1,15 @@
 import { createSlice } from '@reduxjs/toolkit'
 import type { PayloadAction } from '@reduxjs/toolkit'
+import { checkoutReset } from '#/features/checkout/checkoutSlice'
 import type { RequestStatus } from '#/features/products/productsSlice'
+import { cardTokenSpent } from './cardSlice'
 import type { AcceptanceContracts } from './paymentTermsApi'
 
 /**
  * The merchant's contracts, loaded from the gateway before paying. In
- * memory only: they are asked for again after a refresh.
+ * memory only: they are asked for again after a refresh. Their acceptance
+ * tokens are good for one payment only, so they are dropped once a payment
+ * uses them, and the next card form asks for new ones.
  */
 export interface PaymentTermsState {
   status: RequestStatus
@@ -35,6 +39,10 @@ const paymentTermsSlice = createSlice({
       state.status = 'failed'
       state.error = action.payload
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(cardTokenSpent, () => initialPaymentTermsState)
+    builder.addCase(checkoutReset, () => initialPaymentTermsState)
   },
   selectors: {
     selectPaymentTerms: (state) => state,

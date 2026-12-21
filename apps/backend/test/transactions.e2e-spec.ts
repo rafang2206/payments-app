@@ -96,6 +96,7 @@ describe('Transactions (e2e)', () => {
           deliveryFeeInCents: DELIVERY_FEE,
           totalInCents: PRICE * 2 + BASE_FEE + DELIVERY_FEE,
         },
+        paymentSent: false,
         reservationExpiresAt: expect.any(String),
         delivery: expect.objectContaining({
           transactionId: created.id,

@@ -1,6 +1,8 @@
 import { makeStore } from '#/app/store'
 import { mockFetch } from '../../../test/fixtures/fetch'
 import { aContracts, paymentTermsBody } from '../../../test/fixtures/gateway'
+import { checkoutReset } from '#/features/checkout/checkoutSlice'
+import { cardTokenSpent } from './cardSlice'
 import { initialPaymentTermsState } from './paymentTermsSlice'
 import { PAYMENT_TERMS_ERROR, loadPaymentTerms } from './paymentTermsThunks'
 
@@ -43,5 +45,24 @@ describe('loadPaymentTerms', () => {
     await store.dispatch(loadPaymentTerms())
 
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a payment used them', cardTokenSpent()],
+    ['the flow ends', checkoutReset()],
+  ])('asks for new contracts after %s', async (_, action) => {
+    const fetch = mockFetch(
+      { body: paymentTermsBody() },
+      { body: paymentTermsBody() },
+    )
+    const store = makeStore()
+    await store.dispatch(loadPaymentTerms())
+
+    store.dispatch(action)
+    expect(store.getState().paymentTerms).toEqual(initialPaymentTermsState)
+
+    await store.dispatch(loadPaymentTerms())
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(store.getState().paymentTerms.status).toBe('succeeded')
   })
 })

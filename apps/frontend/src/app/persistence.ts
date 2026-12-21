@@ -15,7 +15,7 @@ export interface PersistedState {
 
 export const STORAGE_KEY = 'payments-app:state'
 /** Bump when PersistedState changes shape: older saved data is discarded. */
-export const STORAGE_VERSION = 2
+export const STORAGE_VERSION = 3
 
 interface StoredEnvelope {
   version: number
@@ -75,6 +75,7 @@ function isTransaction(value: unknown): boolean {
     (TRANSACTION_STATUSES as ReadonlyArray<unknown>).includes(status) &&
     isStringOrNull(value.statusMessage) &&
     typeof value.paymentSent === 'boolean' &&
+    typeof value.purchaseKey === 'string' &&
     isObject(amounts) &&
     AMOUNT_FIELDS.every((field) => Number.isInteger(amounts[field]))
   )

@@ -3,6 +3,7 @@ import type {
   Customer,
   Delivery,
 } from '../../src/features/checkout/checkoutSlice'
+import { purchaseKeyOf } from '../../src/features/transaction/transactionSlice'
 import type { Transaction } from '../../src/features/transaction/transactionSlice'
 import type { CardState } from '../../src/features/card/cardSlice'
 import type { PurchaseQuote } from '../../src/features/checkout/quoteApi'
@@ -41,6 +42,12 @@ export const aTransaction = (
   status: 'PENDING',
   statusMessage: null,
   paymentSent: false,
+  purchaseKey: purchaseKeyOf({
+    productId: 'prod-1',
+    quantity: 1,
+    customer: aCustomer(),
+    delivery: aDelivery(),
+  }),
   amounts: {
     productInCents: 25_000_000,
     baseFeeInCents: 300_000,
@@ -95,6 +102,7 @@ export const aTransactionBody = (overrides: object = {}) => ({
     deliveryFeeInCents: 1_000_000,
     totalInCents: 26_300_000,
   },
+  paymentSent: false,
   reservationExpiresAt: '2026-12-21T12:15:00.000Z',
   delivery: {},
   ...overrides,

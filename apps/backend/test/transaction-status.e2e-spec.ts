@@ -108,6 +108,7 @@ describe('Transaction status (e2e)', () => {
         id,
         status: 'PENDING',
         statusMessage: null,
+        paymentSent: false,
         amounts: { totalInCents: expect.any(Number) },
         delivery: { transactionId: id, status: 'PENDING', editable: true },
       });
@@ -173,7 +174,12 @@ describe('Transaction status (e2e)', () => {
 
       await get(id)
         .expect(200)
-        .expect((res) => expect(res.body.status).toBe('PENDING'));
+        .expect((res) =>
+          expect(res.body).toMatchObject({
+            status: 'PENDING',
+            paymentSent: true,
+          }),
+        );
       await expect(stock()).resolves.toEqual({ stock: 5, reserved_stock: 2 });
     });
 
