@@ -36,6 +36,12 @@ FROM node:${NODE_VERSION} AS runtime
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
+# Certificate authorities of Amazon RDS, so that the API verifies the
+# database's certificate and host name (`sslmode=verify-full` with
+# `sslrootcert` in DATABASE_URL; see infra/secrets.tf).
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+    /etc/ssl/certs/rds-global-bundle.pem
+
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app

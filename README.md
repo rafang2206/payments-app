@@ -22,7 +22,7 @@ El cliente ve el producto y su stock, introduce los datos de la tarjeta y de ent
 | Backend | NestJS 12 (TypeScript, CommonJS), arquitectura hexagonal (Ports & Adapters) y Railway Oriented Programming |
 | Base de datos | PostgreSQL |
 | Tests | Jest, con un mínimo del 80 % de cobertura en ambas apps |
-| Despliegue | AWS |
+| Despliegue | AWS (RDS PostgreSQL, ECS Fargate, CloudFront y S3) con Terraform |
 
 ## Estructura
 
@@ -33,6 +33,7 @@ El cliente ve el producto y su stock, introduce los datos de la tarjeta y de ent
 │   └── frontend/       SPA en React
 ├── docs/
 │   └── BACKLOG.md      Tareas por fases, criterios de aceptación y decisiones de diseño
+├── infra/              Infraestructura en AWS con Terraform (ver infra/README.md)
 ├── AGENTS.md           Reglas del proyecto para agentes de IA (CLAUDE.md lo importa)
 └── pnpm-workspace.yaml Workspace de pnpm con las dos apps
 ```

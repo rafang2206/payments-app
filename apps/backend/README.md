@@ -207,6 +207,7 @@ docker build -f apps/backend/Dockerfile -t payments-backend .
 - **Multi-stage:** la etapa `build` instala todas las dependencias, compila y separa las de producción con `pnpm deploy --prod`; la final solo lleva Node, `dist/` y esas dependencias. Pesa unos 80 MB comprimida.
 - **Sin root:** corre como el usuario `node` de la imagen oficial. Tampoco lleva npm, npx ni corepack, que no hacen falta para ejecutar la app.
 - **Sin secretos:** `.dockerignore` (en la raíz) funciona como lista blanca, así que ningún `.env` llega al contexto de build. Toda la configuración entra por variables de entorno al arrancar el contenedor (ver `.env.example`).
+- **TLS con RDS:** la imagen incluye las CA de Amazon RDS en `/etc/ssl/certs/rds-global-bundle.pem`. En AWS, `DATABASE_URL` termina en `?sslmode=verify-full&sslrootcert=<esa ruta>`, así que la API verifica el certificado y el nombre del servidor (ver `infra/`).
 - **Salud y apagado:** el `HEALTHCHECK` consulta `/health`. Node es el PID 1 y recibe `SIGTERM`: `/health` responde 503 durante 2 s y después Nest cierra las conexiones.
 
 Las migraciones y el seed se ejecutan con la misma imagen, como un paso aparte del despliegue y nunca al arrancar la app:

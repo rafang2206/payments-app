@@ -85,8 +85,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| I3 | Dockerfile del backend | B14 | 🟦 En progreso |
-| I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ⬜ Pendiente |
+| I3 | Dockerfile del backend | B14 | ✅ Hecho |
+| I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | 🟦 En progreso |
 | I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ⬜ Pendiente |
 | I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ⬜ Pendiente |
 | I7 | README final y colección de Postman | I5, I6, B15, F12 | ⬜ Pendiente |
@@ -489,6 +489,23 @@ Implementación:
 - Para I4: RDS exige TLS por defecto, así que la conexión necesitará SSL. Se resolverá al configurar la base de datos en AWS.
 
 **I4 — Base de datos en AWS:** RDS PostgreSQL (free tier), con las migraciones y el seed ejecutados.
+
+Implementación:
+- Infraestructura como código con **Terraform** en `infra/`, con los proveedores fijados en `.terraform.lock.hcl` (macOS y Linux). El estado es local y está fuera del repo, porque contiene la contraseña de la base de datos.
+- **Red:** una VPC con dos subredes públicas y dos privadas en dos zonas. No hay NAT gateway: las tareas de la API (I5) irán en las subredes públicas con IP pública, y su grupo de seguridad solo aceptará tráfico del balanceador. El grupo de seguridad por defecto queda vacío.
+- **RDS:**
+  - PostgreSQL 17 en `db.t4g.micro`, con 20 GiB gp3 cifrados, en las subredes privadas y sin acceso público.
+  - Solo acepta conexiones del grupo de seguridad de la API.
+  - `rds.force_ssl=1` en su grupo de parámetros.
+  - Sin protección contra borrado ni snapshot final, porque es un despliegue de un día (configurable).
+- **TLS verificado:**
+  - La imagen del backend incluye las CA de Amazon RDS, y `DATABASE_URL` usa `sslmode=verify-full` con `sslrootcert`. `pg` lo aplica sin cambios de código.
+  - Se comprobó que con esa URL `pg` carga la CA y rechaza un servidor sin TLS.
+- **Secretos:**
+  - Van como `SecureString` en SSM bajo `/payments-app/demo/`. Terraform genera la contraseña y construye `DATABASE_URL`.
+  - Los cinco parámetros de la pasarela se crean con un valor vacío e `ignore_changes`. Sus valores se cargan con `infra/scripts/set-gateway-parameters.sh`, que los pide sin mostrarlos, así que nunca pasan por Terraform ni por su estado.
+- **Migraciones y seed:** se ejecutan en I5 como tarea única de ECS dentro de la VPC, con la misma imagen, porque RDS no es accesible desde internet.
+- **CI:** el workflow `infra.yml` comprueba `terraform fmt` y `validate` en cada PR que toque `infra/`, sin credenciales de AWS.
 
 **I5 — API en AWS:** ECS Fargate, App Runner o Lambda, con HTTPS, secretos en SSM Parameter Store o Secrets Manager y la URL pública de Swagger.
 

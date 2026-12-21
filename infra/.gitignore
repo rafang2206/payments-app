@@ -1,0 +1,19 @@
+# Local Terraform working files. The state holds the generated database
+# password, so it never goes into the repository.
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
+tfplan
+
+# Variable files may hold account-specific values; only the example is kept.
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example
+
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
