@@ -196,4 +196,25 @@ Desde esta carpeta, o desde la raíz con `pnpm --filter backend <script>`:
 | `pnpm seed` | Carga los productos de ejemplo; se puede repetir |
 | `pnpm seed:prod` | Igual que `seed`, desde `dist/` (despliegue) |
 
+## Tests y cobertura
+
+Resultado de `pnpm test:cov` y `pnpm test:e2e` al cerrar B15:
+
+| Suite | Archivos | Tests |
+|---|---|---|
+| Unitarios | 64 | 418 |
+| End-to-end, contra PostgreSQL real | 13 | 97 |
+
+| Métrica | Cobertura | Umbral |
+|---|---|---|
+| Sentencias | 99,35 % | 80 % |
+| Ramas | 100 % | 80 % |
+| Funciones | 100 % | 80 % |
+| Líneas | 99,31 % | 80 % |
+
+- `jest.config.ts` fija el umbral del 80 % en las cuatro métricas: `pnpm test:cov` y el CI fallan si alguna baja de ahí.
+- La cobertura cuenta todo `src/`, salvo el arranque (`main.ts`), la configuración de la CLI de TypeORM, los módulos de Nest (solo conectan piezas), las migraciones y los seeds.
+- Las únicas líneas sin cubrir son los tokens de inyección de los puertos (`export const CLOCK = Symbol('Clock')` y similares). Solo los usan los módulos, que los tests unitarios no cargan; los e2e sí los recorren.
+- Los e2e levantan la aplicación completa contra la base `payments_test` y simulan la pasarela, sin llamadas reales.
+
 Las convenciones de código y de arquitectura están en [`AGENTS.md`](AGENTS.md).

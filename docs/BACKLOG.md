@@ -72,13 +72,13 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | F8 | Integración del pago: cliente, transacción, pago y consulta de estado | F6, F7, B10, B12 | ✅ Hecho |
 | F9 | Pantalla 4: estado final y vuelta a la pantalla 5 (producto actualizado) | F8 | ✅ Hecho |
 | F10 | Resiliencia: recuperar el paso y la transacción tras recargar | F2, F8 | ✅ Hecho |
-| F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | 🟦 En progreso |
+| F11 | Pulido responsive, accesibilidad, navegadores e imágenes | F9 | ✅ Hecho |
 
 ### Fase 4 — Calidad
 
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
-| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | ⬜ Pendiente |
+| B15 | Cerrar la cobertura del backend por encima del 80 % en todas las métricas | B14 | 🟦 En progreso |
 | F12 | Cerrar la cobertura del frontend por encima del 80 % en todas las métricas | F11 | ⬜ Pendiente |
 
 ### Fase 5 — Despliegue y entrega
@@ -461,6 +461,12 @@ Implementación:
 - Los tests se escriben dentro de cada tarea; estas tareas cierran los huecos que queden.
 - Cobertura por encima del 80 % en sentencias, ramas, funciones y líneas.
 - Captura o tabla de resultados para el README.
+
+Implementación B15:
+- El backend ya estaba por encima del umbral, porque cada tarea incluyó sus tests: 99,35 % de sentencias, 100 % de ramas, 100 % de funciones y 99,31 % de líneas, con 418 tests unitarios y 97 e2e.
+- Las únicas líneas sin cubrir son los tokens de inyección de los puertos, que solo usan los módulos de Nest. No se excluyen ni se cubren con tests artificiales: su peso en el total es mínimo y los e2e los recorren.
+- El umbral del 80 % en las cuatro métricas ya estaba en `jest.config.ts` y en el CI (I2).
+- La tabla de resultados está en la sección «Tests y cobertura» de `apps/backend/README.md`.
 
 ### Fase 5
 
