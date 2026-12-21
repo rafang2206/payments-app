@@ -20,3 +20,19 @@ export const createTransactionSchema = z.strictObject({
 });
 
 export type CreateTransactionBody = z.infer<typeof createTransactionSchema>;
+
+/** Most installments the checkout offers. */
+export const MAX_INSTALLMENTS = 36;
+
+/**
+ * Body of `POST /transactions/:id/payment`. The card token is forwarded to
+ * the gateway once and never stored or logged; the amount is not accepted.
+ */
+export const payTransactionSchema = z.strictObject({
+  cardToken: z.string().trim().min(1).max(200),
+  installments: z.int().min(1).max(MAX_INSTALLMENTS),
+  acceptanceToken: z.string().trim().min(1).max(4000),
+  personalDataAuthToken: z.string().trim().min(1).max(4000),
+});
+
+export type PayTransactionBody = z.infer<typeof payTransactionSchema>;

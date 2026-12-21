@@ -65,6 +65,10 @@ export class TransactionOrmEntity {
   @Column({ type: 'varchar', length: 64, nullable: true })
   externalId: string | null;
 
+  /** When the payment was claimed to be sent; `null` before that. */
+  @Column({ type: 'timestamptz', nullable: true })
+  paymentRequestedAt: Date | null;
+
   @Index('transactions_customer_id_index')
   @Column('uuid')
   customerId: string;

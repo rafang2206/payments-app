@@ -53,7 +53,9 @@ const setup = ({
     findById: jest.fn().mockResolvedValue(ok(customer)),
   } as unknown as jest.Mocked<CustomerRepository>;
   const createPendingWithReservation = jest.fn().mockResolvedValue(reserved);
-  const transactions: TransactionRepository = { createPendingWithReservation };
+  const transactions = {
+    createPendingWithReservation,
+  } as unknown as TransactionRepository;
   let sequence = 0;
   const useCase = new CreateTransactionUseCase(
     products,

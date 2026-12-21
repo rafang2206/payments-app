@@ -14,10 +14,16 @@ export function paymentGatewayUnavailable(): ExternalServiceError {
   );
 }
 
+/**
+ * Code of a request the gateway refused (4xx): it created nothing, so the
+ * payment can be sent again.
+ */
+export const PAYMENT_GATEWAY_REJECTED = 'PAYMENT_GATEWAY_REJECTED';
+
 /** The gateway refused the request (4xx). `type` is the gateway's error type. */
 export function paymentGatewayRejected(type: string): ExternalServiceError {
   return new ExternalServiceError(
-    'PAYMENT_GATEWAY_REJECTED',
+    PAYMENT_GATEWAY_REJECTED,
     `The payment gateway rejected the request: ${type}`,
   );
 }

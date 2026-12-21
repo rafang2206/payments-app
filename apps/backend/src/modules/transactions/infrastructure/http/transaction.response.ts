@@ -1,6 +1,7 @@
 import { CURRENCY } from '../../../../shared/domain/currency';
 import { DeliveryResponse } from '../../../deliveries/infrastructure/http/delivery.response';
 import { PendingPurchase } from '../../domain/checkout';
+import { PaymentOutcome } from '../../domain/payment';
 import { TransactionStatus } from '../../domain/transaction';
 
 /** The amounts the server computed, in cents of COP. */
@@ -48,6 +49,32 @@ export class CreatedTransactionResponse {
       reservationExpiresAt: reservation.expiresAt.toISOString(),
       delivery: DeliveryResponse.from(delivery),
       createdAt: transaction.createdAt.toISOString(),
+    });
+  }
+}
+
+/** The result of `POST /transactions/:id/payment`. */
+export class PaymentResponse {
+  transactionId: string;
+  reference: string;
+  /** The gateway's id for this payment. */
+  externalId: string;
+  /** The gateway's latest status; `PENDING` if it had not settled yet. */
+  status: TransactionStatus;
+  statusMessage: string | null;
+  totalInCents: number;
+  currency: string;
+
+  static from(outcome: PaymentOutcome): PaymentResponse {
+    const { transaction } = outcome.purchase;
+    return Object.assign(new PaymentResponse(), {
+      transactionId: transaction.id,
+      reference: transaction.reference,
+      externalId: outcome.externalId,
+      status: outcome.status,
+      statusMessage: outcome.statusMessage,
+      totalInCents: transaction.totalInCents,
+      currency: CURRENCY,
     });
   }
 }

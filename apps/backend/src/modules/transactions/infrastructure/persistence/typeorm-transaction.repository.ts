@@ -3,12 +3,14 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { UnexpectedError } from '../../../../shared/domain/domain-error';
 import { fromPromise, Result } from '../../../../shared/domain/result';
+import { StockReservationStatus } from '../../../products/domain/stock-reservation';
 import { DeliveryMapper } from '../../../deliveries/infrastructure/persistence/delivery.mapper';
 import { DeliveryOrmEntity } from '../../../deliveries/infrastructure/persistence/delivery.orm-entity';
 import { ProductOrmEntity } from '../../../products/infrastructure/persistence/product.orm-entity';
 import { StockReservationMapper } from '../../../products/infrastructure/persistence/stock-reservation.mapper';
 import { StockReservationOrmEntity } from '../../../products/infrastructure/persistence/stock-reservation.orm-entity';
 import { PendingPurchase } from '../../domain/checkout';
+import { TransactionStatus } from '../../domain/transaction';
 import { TransactionRepository } from '../../domain/transaction.repository';
 import { TransactionMapper } from './transaction.mapper';
 import { TransactionOrmEntity } from './transaction.orm-entity';
@@ -61,5 +63,98 @@ export class TypeOrmTransactionRepository implements TransactionRepository {
       }),
       storageFailure,
     );
+  }
+
+  async findPurchase(
+    id: string,
+  ): Promise<Result<PendingPurchase | null, UnexpectedError>> {
+    const { manager } = this.dataSource;
+    return fromPromise(
+      Promise.all([
+        manager.findOneBy(TransactionOrmEntity, { id }),
+        manager.findOneBy(StockReservationOrmEntity, { transactionId: id }),
+        manager.findOneBy(DeliveryOrmEntity, { transactionId: id }),
+      ]).then(([transaction, reservation, delivery]) => {
+        if (!transaction) {
+          return null;
+        }
+        if (!reservation || !delivery) {
+          // B9 stores the three rows together, so this is a broken purchase.
+          throw new Error(`Purchase ${id} is incomplete`);
+        }
+        return {
+          transaction: TransactionMapper.toDomain(transaction),
+          reservation: StockReservationMapper.toDomain(reservation),
+          delivery: DeliveryMapper.toDomain(delivery),
+        };
+      }),
+      storageFailure,
+    );
+  }
+
+  async claimForPayment(
+    id: string,
+    now: Date,
+  ): Promise<Result<boolean, UnexpectedError>> {
+    // Every condition travels with the UPDATE, so two concurrent payment
+    // requests can never both get the claim.
+    const claimed = await fromPromise(
+      this.dataSource
+        .createQueryBuilder()
+        .update(TransactionOrmEntity)
+        .set({ paymentRequestedAt: now })
+        .where('id = :id')
+        .andWhere('status = :pending')
+        .andWhere('payment_requested_at IS NULL')
+        .andWhere('external_id IS NULL')
+        .andWhere(
+          `EXISTS (SELECT 1 FROM stock_reservations r
+             WHERE r.transaction_id = transactions.id
+               AND r.status = :active
+               AND r.expires_at > :now)`,
+        )
+        .setParameters({
+          id,
+          now,
+          pending: TransactionStatus.Pending,
+          active: StockReservationStatus.Active,
+        })
+        .execute(),
+      storageFailure,
+    );
+    return claimed.map((result) => result.affected === 1);
+  }
+
+  async releasePaymentClaim(
+    id: string,
+  ): Promise<Result<void, UnexpectedError>> {
+    const released = await fromPromise(
+      this.dataSource
+        .createQueryBuilder()
+        .update(TransactionOrmEntity)
+        .set({ paymentRequestedAt: null })
+        .where('id = :id', { id })
+        .andWhere('external_id IS NULL')
+        .execute(),
+      storageFailure,
+    );
+    return released.map(() => undefined);
+  }
+
+  async recordExternalId(
+    id: string,
+    externalId: string,
+  ): Promise<Result<void, UnexpectedError>> {
+    const recorded = await fromPromise(
+      this.dataSource
+        .createQueryBuilder()
+        .update(TransactionOrmEntity)
+        .set({ externalId })
+        .where('id = :id', { id })
+        .andWhere('external_id IS NULL')
+        .execute(),
+      storageFailure,
+    );
+    return recorded.map(() => undefined);
   }
 }

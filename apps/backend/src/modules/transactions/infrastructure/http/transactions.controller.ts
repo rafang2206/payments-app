@@ -1,15 +1,34 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { unwrapOrThrow } from '../../../../shared/infrastructure/http/domain-error.mapper';
+import { uuidParam } from '../../../../shared/infrastructure/http/uuid-param.pipe';
 import { CreateTransactionUseCase } from '../../application/create-transaction.use-case';
-import { CreatedTransactionResponse } from './transaction.response';
+import { PayTransactionUseCase } from '../../application/pay-transaction.use-case';
+import {
+  CreatedTransactionResponse,
+  PaymentResponse,
+} from './transaction.response';
 import {
   type CreateTransactionBody,
   createTransactionSchema,
+  type PayTransactionBody,
+  payTransactionSchema,
 } from './transaction.schemas';
+
+const transactionId = uuidParam('INVALID_TRANSACTION_ID');
 
 @Controller('transactions')
 export class TransactionsController {
-  constructor(private readonly createTransaction: CreateTransactionUseCase) {}
+  constructor(
+    private readonly createTransaction: CreateTransactionUseCase,
+    private readonly payTransaction: PayTransactionUseCase,
+  ) {}
 
   /**
    * Opens a `PENDING` purchase and reserves its units. 409
@@ -28,6 +47,22 @@ export class TransactionsController {
           delivery: { ...delivery, postalCode: delivery.postalCode ?? null },
         }),
       ),
+    );
+  }
+
+  /**
+   * Charges the purchase once. Answers with the gateway's status; `PENDING`
+   * means it had not settled yet. 409 if it was already sent or the
+   * reservation ended; 502 if the gateway failed.
+   */
+  @Post(':id/payment')
+  @HttpCode(HttpStatus.OK)
+  async pay(
+    @Param('id', transactionId) id: string,
+    @Body({ schema: payTransactionSchema }) body: PayTransactionBody,
+  ): Promise<PaymentResponse> {
+    return PaymentResponse.from(
+      unwrapOrThrow(await this.payTransaction.execute(id, body)),
     );
   }
 }

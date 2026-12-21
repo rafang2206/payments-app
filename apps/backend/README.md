@@ -59,6 +59,7 @@ Todos los errores responden con el cuerpo `{ statusCode, code, message }`, donde
 | `GET /customers/:id` | Un cliente | 400 `INVALID_CUSTOMER_ID`, 404 `CUSTOMER_NOT_FOUND` |
 | `GET /deliveries/:id` | Una entrega, con `editable` | 400 `INVALID_DELIVERY_ID`, 404 `DELIVERY_NOT_FOUND` |
 | `POST /transactions` | Abre una compra `PENDING`: calcula los montos en el servidor, reserva las unidades (sin tocar `stock`) y crea la entrega. Body: `productId`, `customerId`, `quantity` (1-10) y `delivery` (`address`, `city`, `region`, `postalCode` opcional). Devuelve 201 con la referencia, el desglose `amounts`, `reservationExpiresAt` y la entrega | 400 `INVALID_REQUEST`, 404 `PRODUCT_NOT_FOUND` / `CUSTOMER_NOT_FOUND`, 409 `INSUFFICIENT_STOCK` |
+| `POST /transactions/:id/payment` | Cobra la compra una sola vez con el token de la tarjeta. Body: `cardToken`, `installments` (1-36), `acceptanceToken` y `personalDataAuthToken`. Envía el monto calculado por el servidor, firmado, y consulta el estado unos segundos. Devuelve 200 con `externalId` y `status` (`PENDING` si la pasarela aún no terminó) | 400, 404 `TRANSACTION_NOT_FOUND`, 409 `TRANSACTION_ALREADY_PROCESSED` / `RESERVATION_EXPIRED`, 502 `PAYMENT_GATEWAY_*` |
 | `PATCH /deliveries/:id` | Corrige la dirección mientras la transacción siga `PENDING`. Body: cualquier subconjunto de `address`, `city`, `region` y `postalCode` (`null` lo quita) | 400 `INVALID_REQUEST`, 404, 409 `DELIVERY_NOT_EDITABLE` |
 
 No hay endpoints para crear ni editar productos: el catálogo se carga con el seed.

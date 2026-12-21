@@ -7,10 +7,13 @@ import {
 import { UnexpectedError } from '../../../../shared/domain/domain-error';
 import { fail, ok } from '../../../../shared/domain/result';
 import { Delivery } from '../../../deliveries/domain/delivery';
+import { DeliveryMapper } from '../../../deliveries/infrastructure/persistence/delivery.mapper';
 import { DeliveryOrmEntity } from '../../../deliveries/infrastructure/persistence/delivery.orm-entity';
 import { StockReservation } from '../../../products/domain/stock-reservation';
+import { StockReservationMapper } from '../../../products/infrastructure/persistence/stock-reservation.mapper';
 import { StockReservationOrmEntity } from '../../../products/infrastructure/persistence/stock-reservation.orm-entity';
 import { Transaction } from '../../domain/transaction';
+import { TransactionMapper } from './transaction.mapper';
 import { TransactionOrmEntity } from './transaction.orm-entity';
 import { TypeOrmTransactionRepository } from './typeorm-transaction.repository';
 
@@ -87,5 +90,115 @@ describe('TypeOrmTransactionRepository', () => {
     await expect(
       repository.createPendingWithReservation(purchase),
     ).resolves.toEqual(fail(new UnexpectedError()));
+  });
+});
+
+describe('TypeOrmTransactionRepository, payment', () => {
+  const setupReads = (rows: unknown[]) => {
+    const builder = {
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      setParameters: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const findOneBy = jest.fn();
+    rows.forEach((row) => findOneBy.mockResolvedValueOnce(row));
+    const dataSource = {
+      manager: { findOneBy },
+      createQueryBuilder: jest.fn(() => builder),
+    };
+    return {
+      builder,
+      findOneBy,
+      repository: new TypeOrmTransactionRepository(
+        dataSource as unknown as DataSource,
+      ),
+    };
+  };
+
+  it('reads a purchase with its reservation and delivery', async () => {
+    const { repository, findOneBy } = setupReads([
+      TransactionMapper.toPersistence(purchase.transaction),
+      StockReservationMapper.toPersistence(purchase.reservation),
+      DeliveryMapper.toPersistence(purchase.delivery),
+    ]);
+
+    await expect(
+      repository.findPurchase(purchase.transaction.id),
+    ).resolves.toEqual(ok(purchase));
+    expect(findOneBy).toHaveBeenCalledWith(StockReservationOrmEntity, {
+      transactionId: purchase.transaction.id,
+    });
+  });
+
+  it('returns null for a missing transaction, and fails for an incomplete purchase', async () => {
+    await expect(
+      setupReads([null, null, null]).repository.findPurchase('x'),
+    ).resolves.toEqual(ok(null));
+    await expect(
+      setupReads([
+        TransactionMapper.toPersistence(purchase.transaction),
+        null,
+        null,
+      ]).repository.findPurchase('x'),
+    ).resolves.toEqual(fail(new UnexpectedError()));
+  });
+
+  it('claims only a pending, unsent transaction with a live reservation', async () => {
+    const { repository, builder } = setupReads([]);
+    const now = new Date('2026-01-15T10:05:00.000Z');
+
+    await expect(
+      repository.claimForPayment(purchase.transaction.id, now),
+    ).resolves.toEqual(ok(true));
+    expect(builder.set).toHaveBeenCalledWith({ paymentRequestedAt: now });
+    const conditions = builder.andWhere.mock.calls.map(([sql]) => sql);
+    expect(conditions).toEqual(
+      expect.arrayContaining([
+        'payment_requested_at IS NULL',
+        'external_id IS NULL',
+        expect.stringContaining('r.expires_at > :now'),
+      ]),
+    );
+    expect(builder.setParameters).toHaveBeenCalledWith({
+      id: purchase.transaction.id,
+      now,
+      pending: 'PENDING',
+      active: 'ACTIVE',
+    });
+
+    builder.execute.mockResolvedValue({ affected: 0 });
+    await expect(
+      repository.claimForPayment(purchase.transaction.id, now),
+    ).resolves.toEqual(ok(false));
+  });
+
+  it('frees the claim and records the gateway id only while there is none', async () => {
+    const { repository, builder } = setupReads([]);
+
+    await expect(repository.releasePaymentClaim('x')).resolves.toEqual(
+      ok(undefined),
+    );
+    expect(builder.set).toHaveBeenLastCalledWith({ paymentRequestedAt: null });
+    await expect(repository.recordExternalId('x', 'ext-1')).resolves.toEqual(
+      ok(undefined),
+    );
+    expect(builder.set).toHaveBeenLastCalledWith({ externalId: 'ext-1' });
+    expect(builder.andWhere).toHaveBeenCalledWith('external_id IS NULL');
+  });
+
+  it('turns database failures into an UnexpectedError', async () => {
+    const { repository, builder } = setupReads([]);
+    builder.execute.mockRejectedValue(new Error('down'));
+
+    for (const result of await Promise.all([
+      repository.claimForPayment('x', new Date()),
+      repository.releasePaymentClaim('x'),
+      repository.recordExternalId('x', 'ext-1'),
+    ])) {
+      expect(result).toEqual(fail(new UnexpectedError()));
+    }
   });
 });
