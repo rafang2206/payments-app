@@ -92,9 +92,9 @@ variable "api_desired_count" {
 }
 
 variable "api_cors_origins" {
-  description = "Origins allowed to call the API from a browser. I6 adds the frontend's URL."
+  description = "Extra origins allowed to call the API from a browser, besides the deployed frontend (e.g. http://localhost:5173 to try a local frontend)."
   type        = list(string)
-  default     = ["http://localhost:5173"]
+  default     = []
 }
 
 variable "base_fee_in_cents" {

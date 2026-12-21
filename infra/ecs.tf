@@ -18,7 +18,7 @@ locals {
     DELIVERY_FEE_IN_CENTS   = tostring(var.delivery_fee_in_cents)
     RESERVATION_TTL_MINUTES = "15"
     PAYMENT_TIMEOUT_MS      = "10000"
-    CORS_ORIGINS            = join(",", var.api_cors_origins)
+    CORS_ORIGINS            = join(",", concat([local.frontend_origin], var.api_cors_origins))
     # CloudFront and the load balancer: the client's IP is the one before
     # them in X-Forwarded-For, which the rate limit counts.
     TRUST_PROXY_HOPS   = "2"

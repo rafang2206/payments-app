@@ -77,3 +77,18 @@ output "project" {
   description = "Name prefix of every resource."
   value       = var.project
 }
+
+output "frontend_url" {
+  description = "Public HTTPS URL of the app."
+  value       = local.frontend_origin
+}
+
+output "frontend_bucket" {
+  description = "S3 bucket with the built frontend."
+  value       = aws_s3_bucket.frontend.id
+}
+
+output "frontend_distribution_id" {
+  description = "CloudFront distribution of the frontend, for cache invalidations."
+  value       = aws_cloudfront_distribution.frontend.id
+}
