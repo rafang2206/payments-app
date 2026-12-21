@@ -5,7 +5,7 @@ Infraestructura en AWS definida con Terraform. Se crea por fases:
 | Tarea | Recursos |
 |---|---|
 | I4 | Red (VPC, subredes, internet gateway), PostgreSQL en RDS y parámetros secretos en SSM |
-| I5 | Repositorio de imágenes, ECS Fargate, balanceador y CloudFront para la API; migraciones y seed |
+| I5 | Repositorio de imágenes (ECR), ECS Fargate, balanceador y CloudFront para la API; migraciones y seed |
 | I6 | S3 y CloudFront para el frontend, con cabeceras de seguridad |
 
 ## Arquitectura
@@ -22,6 +22,17 @@ Internet ──HTTPS──▶ CloudFront ──▶ ALB ──▶ ECS Fargate (AP
   - Solo acepta conexiones del grupo de seguridad de la API.
   - `rds.force_ssl=1` rechaza las conexiones sin TLS.
   - La API verifica el certificado y el nombre del servidor: `sslmode=verify-full`, con la CA de RDS incluida en la imagen.
+- **API:** corre en ECS Fargate con ARM64, la misma arquitectura que un Mac con Apple Silicon, así que la imagen se construye sin emulación.
+  - 0,25 vCPU y 512 MiB, con una tarea.
+  - Sistema de archivos de solo lectura, usuario `node` y ningún rol de tarea, porque la app no llama a AWS.
+  - Si un despliegue no llega a estar sano, ECS vuelve a la versión anterior.
+- **Balanceador (ALB):** solo acepta tráfico de CloudFront, con dos barreras:
+  - Su grupo de seguridad admite solo la lista de direcciones `origin-facing` de CloudFront.
+  - El listener responde 403 a toda petición que no traiga la cabecera secreta `X-Origin-Verify`, que añade nuestra distribución.
+
+  Enruta a las tareas según `/ready`, así que una tarea solo recibe tráfico cuando ya llega a la base de datos.
+- **CloudFront (API):** da HTTPS con el certificado de `*.cloudfront.net`, sin caché, y rechaza HTTP plano (`https-only`). Así un `POST` nunca se redirige y pierde su cuerpo. Entre CloudFront y el ALB el tráfico va por HTTP, porque un certificado para el ALB exigiría un dominio propio. Con un dominio propio, se añadiría un certificado de ACM y el origen pasaría a HTTPS.
+- **IP del cliente:** `TRUST_PROXY_HOPS=2` (CloudFront y ALB), para que el rate limit cuente la IP real del cliente.
 - **Secretos:** van como `SecureString` en SSM Parameter Store, bajo `/payments-app/demo/`.
   - Terraform genera la contraseña de la base de datos y construye `DATABASE_URL`.
   - Los parámetros de la pasarela los crea Terraform con un valor vacío, y sus valores los cargas tú con un script. Así las llaves no pasan por Terraform ni por su estado.
@@ -56,6 +67,58 @@ RDS tarda entre 5 y 10 minutos en crearse. Después, carga los valores de la pas
 
 Usa la URL y las llaves de **sandbox**: la API rechaza al arrancar las llaves de producción. Las migraciones y el seed se ejecutan en I5, con una tarea de ECS dentro de la VPC, porque la base de datos no es accesible desde internet.
 
+## Despliegue de I5 (API)
+
+Necesita Docker en marcha. Desde esta carpeta:
+
+1. Crea el repositorio de imágenes. Solo hace falta la primera vez:
+
+   ```bash
+   terraform apply -target=aws_ecr_repository.api -target=aws_ecr_lifecycle_policy.api
+   ```
+
+   Terraform avisa de que `-target` es para casos puntuales; es lo esperado.
+
+2. Construye la imagen y publícala en ECR. El script la etiqueta con el commit actual (o con `-dirty-<fecha>` si hay cambios sin commit en el backend) y deja la etiqueta en `api-image.auto.tfvars`:
+
+   ```bash
+   ./scripts/push-api-image.sh
+   ```
+
+3. Crea el resto: ECS, el balanceador y CloudFront. CloudFront tarda unos minutos.
+
+   ```bash
+   terraform apply
+   ```
+
+4. Aplica las migraciones y carga los productos. Cada comando espera a que la tarea termine y muestra sus logs:
+
+   ```bash
+   ./scripts/run-api-task.sh migrate
+   ```
+
+   ```bash
+   ./scripts/run-api-task.sh seed
+   ```
+
+5. Comprueba la API:
+
+   ```bash
+   curl "$(terraform output -raw api_url)/ready"
+   ```
+
+   Swagger queda en `terraform output -raw api_docs_url`.
+
+6. Opcional: en el panel de sandbox de la pasarela, configura como URL de eventos la que devuelve `terraform output -raw api_webhook_url`. Sin ella, los pagos se resuelven igual consultando su estado.
+
+Para publicar una versión nueva del backend, repite los pasos 2 y 3, y el 4 si hay migraciones nuevas. Para detener la API sin borrar nada, aplica con `-var api_desired_count=0`.
+
+Los logs están en CloudWatch, en el grupo `/ecs/payments-app/api`, y se guardan 7 días:
+
+```bash
+aws logs tail /ecs/payments-app/api --follow
+```
+
 Para ver los valores de salida:
 
 ```bash
@@ -75,6 +138,12 @@ El despliegue es de demostración y está pensado para durar poco.
 | RDS `db.t4g.micro` | ~0,016 USD por hora |
 | 20 GiB gp3 | ~2,3 USD al mes, prorrateado |
 | Parámetros de SSM (estándar) | Sin costo |
+| Fargate ARM64, 0,25 vCPU y 0,5 GiB | ~0,01 USD por hora |
+| ALB | ~0,023 USD por hora, más el uso |
+| IPv4 públicas (ALB y tarea) | ~0,005 USD por hora cada una |
+| CloudFront, ECR y CloudWatch | Céntimos con este tráfico |
+
+Con todo en marcha son unos 0,07 USD por hora, cerca de 1,7 USD al día.
 
 Al terminar, se borra todo con:
 

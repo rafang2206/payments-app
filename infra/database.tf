@@ -29,9 +29,12 @@ resource "aws_db_parameter_group" "main" {
   family = "postgres${var.db_engine_version}"
 
   # Connections without TLS are refused.
+  # A static parameter: AWS applies it on the next reboot. It is also the
+  # default of PostgreSQL 16 and later; declaring it keeps it that way.
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 }
 

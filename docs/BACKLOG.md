@@ -86,8 +86,8 @@ Plan por fases del checkout de un producto con pago con tarjeta a través de una
 | ID | Tarea | Depende de | Estado |
 |---|---|---|---|
 | I3 | Dockerfile del backend | B14 | ✅ Hecho |
-| I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | 🟦 En progreso |
-| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | ⬜ Pendiente |
+| I4 | Base de datos en AWS (RDS PostgreSQL) con migraciones y seed | I3 | ✅ Hecho |
+| I5 | Despliegue de la API en AWS con HTTPS y Swagger público | I3, I4 | 🟦 En progreso |
 | I6 | Despliegue del frontend en S3 y CloudFront con cabeceras de seguridad | F11, I5 | ⬜ Pendiente |
 | I7 | README final y colección de Postman | I5, I6, B15, F12 | ⬜ Pendiente |
 
@@ -508,6 +508,21 @@ Implementación:
 - **CI:** el workflow `infra.yml` comprueba `terraform fmt` y `validate` en cada PR que toque `infra/`, sin credenciales de AWS.
 
 **I5 — API en AWS:** ECS Fargate, App Runner o Lambda, con HTTPS, secretos en SSM Parameter Store o Secrets Manager y la URL pública de Swagger.
+
+Implementación:
+- **ECR:** repositorio `payments-app/backend` con etiquetas inmutables, análisis al subir y una política que guarda las últimas 10 imágenes. `infra/scripts/push-api-image.sh` construye la imagen para ARM64, la etiqueta con el commit y escribe la etiqueta en `api-image.auto.tfvars`. Sin imagen publicada, Terraform se detiene con un mensaje que lo explica.
+- **ECS Fargate:**
+  - Una tarea ARM64 de 0,25 vCPU y 512 MiB en las subredes públicas, con IP pública y sin NAT. Su grupo de seguridad solo admite al balanceador.
+  - Sistema de archivos de solo lectura, usuario `node`, sin rol de tarea, y `circuit breaker` con rollback.
+  - Logs en CloudWatch durante 7 días.
+- **Secretos:** `DATABASE_URL` y las cinco variables de la pasarela llegan desde SSM como `secrets` de la definición de tarea. El rol de ejecución solo puede leer esos seis parámetros. El resto de la configuración va como variables de entorno.
+- **ALB:** solo es alcanzable desde CloudFront. Su grupo de seguridad usa la lista `origin-facing` de CloudFront, y el listener responde 403 salvo que la petición traiga la cabecera secreta `X-Origin-Verify` que añade la distribución. Enruta según `/ready`, y su `idle_timeout` (60 s) queda por debajo del keep-alive de la API (65 s).
+- **CloudFront:** da HTTPS con el certificado de `*.cloudfront.net`, sin caché. Es `https-only`, para que un `POST` nunca se redirija, y reenvía cabeceras, query y cookies salvo `Host`. `TRUST_PROXY_HOPS=2` deja que el rate limit cuente la IP real del cliente. De CloudFront al ALB el tráfico va por HTTP, porque no hay dominio propio para emitir un certificado.
+- **Migraciones y seed:** `infra/scripts/run-api-task.sh migrate|seed` ejecuta una tarea única con la misma imagen, configuración y red que la API, espera a que termine y muestra sus logs. Esto cierra lo que quedó pendiente de I4.
+- **Salidas:** `api_url`, `api_docs_url` (Swagger) y `api_webhook_url`, que se configura en el panel de sandbox de la pasarela.
+- **Verificado:**
+  - `terraform validate` y un `plan` de solo lectura contra la cuenta: 19 recursos nuevos, ninguno cambiado ni destruido. Se corrigió una diferencia perpetua de `rds.force_ssl`, un parámetro estático que AWS guarda como `pending-reboot`.
+  - En local, con `--read-only`: la API responde `/ready` y `/products`, y el CLI de migraciones funciona.
 
 **I6 — Frontend en AWS:** S3 y CloudFront con HTTPS y cabeceras de seguridad (CSP, HSTS, X-Content-Type-Options, Referrer-Policy), comprobadas con Mozilla Observatory.
 
